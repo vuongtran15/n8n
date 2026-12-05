@@ -92,16 +92,6 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SELECTOR_OPS),
 		},
 		{
-			displayName: 'Frame Selector',
-			name: 'frameSelector',
-			type: 'string',
-			default: '',
-			placeholder: 'iframe#content, iframe >> nth=1, //*[@id="x"]/iframe',
-			description:
-				'Tùy chọn: selector iframe chứa element (CSS, XPath, iframe >> nth=N, nested bằng >>). Để trống = page chính.',
-			displayOptions: op(...FRAME_SELECTOR_OPS),
-		},
-		{
 			displayName: 'URL',
 			name: 'url',
 			type: 'string',
@@ -329,6 +319,30 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			description:
 				'Timeout thao tác/navigation (ms). Để 0 hoặc trống = không gửi, server dùng defaultTimeoutMs lúc connect.',
 			displayOptions: op(...TIMEOUT_ONLY_OPS, ...WAIT_SELECTOR_OPS, ...WAIT_LOAD_OPS),
+		},
+		{
+			displayName: 'Use Frame Selector',
+			name: 'useFrameSelector',
+			type: 'boolean',
+			default: false,
+			description:
+				'Bật khi element nằm trong iframe. Tắt = page chính (không gửi frameSelector).',
+			displayOptions: op(...FRAME_SELECTOR_OPS),
+		},
+		{
+			displayName: 'Frame Selector',
+			name: 'frameSelector',
+			type: 'string',
+			default: '',
+			placeholder: 'iframe#content, iframe >> nth=1, //*[@id="x"]/iframe',
+			description:
+				'Selector iframe chứa element (CSS, XPath, iframe >> nth=N, nested bằng >>).',
+			displayOptions: {
+				show: {
+					operation: FRAME_SELECTOR_OPS,
+					useFrameSelector: [true],
+				},
+			},
 		},
 		{
 			displayName: 'Type Delay (Ms)',

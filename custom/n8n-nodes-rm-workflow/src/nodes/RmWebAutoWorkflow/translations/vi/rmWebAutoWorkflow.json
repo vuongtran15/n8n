@@ -309,9 +309,13 @@
 			"description": "Playwright selector: CSS (#id, .class), text=..., xpath=..., v.v. Dùng cho Click, Fill, Wait, …",
 			"placeholder": "#username, text=Đăng nhập, xpath=//button"
 		},
+		"useFrameSelector": {
+			"displayName": "Dùng Frame Selector",
+			"description": "Bật khi element nằm trong iframe. Tắt = page chính (không gửi frameSelector)."
+		},
 		"frameSelector": {
 			"displayName": "Frame Selector",
-			"description": "Tùy chọn: selector iframe chứa element (CSS, XPath, iframe >> nth=N, nested bằng >>). Để trống = page chính.",
+			"description": "Selector iframe chứa element (CSS, XPath, iframe >> nth=N, nested bằng >>).",
 			"placeholder": "iframe#content, iframe >> nth=1, //*[@id=\"x\"]/iframe"
 		},
 		"url": {

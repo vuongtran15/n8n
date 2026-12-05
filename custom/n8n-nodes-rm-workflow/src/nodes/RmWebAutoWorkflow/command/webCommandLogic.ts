@@ -101,6 +101,8 @@ function buildParamObject(
 	};
 
 	const withFrameSelector = (base: Record<string, string>): Record<string, string> => {
+		// Tắt switch → không gửi frameSelector (coi như clear).
+		if (!b('useFrameSelector', false)) return base;
 		const frameSelector = s('frameSelector').trim();
 		return frameSelector ? { ...base, frameSelector } : base;
 	};
