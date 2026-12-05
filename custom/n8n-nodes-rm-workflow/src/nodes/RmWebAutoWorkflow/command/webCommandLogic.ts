@@ -100,6 +100,14 @@ function buildParamObject(
 		return ts ? { ...base, timeoutMs: ts } : base;
 	};
 
+	const withFrameSelector = (base: Record<string, string>): Record<string, string> => {
+		const frameSelector = s('frameSelector').trim();
+		return frameSelector ? { ...base, frameSelector } : base;
+	};
+
+	const withFrameAndTimeout = (base: Record<string, string>): Record<string, string> =>
+		withTimeout(withFrameSelector(base));
+
 	switch (kind) {
 		case 'none':
 			return undefined;
@@ -113,16 +121,16 @@ function buildParamObject(
 			return ts ? { timeoutMs: ts } : undefined;
 		}
 		case 'selector':
-			return withTimeout({ selector: requireSelector() });
+			return withFrameAndTimeout({ selector: requireSelector() });
 		case 'selectorForce': {
 			const base: Record<string, string> = { selector: requireSelector() };
 			if (b('forceClick', false)) base.force = 'true';
-			return withTimeout(base);
+			return withFrameAndTimeout(base);
 		}
 		case 'selectorValue': {
 			const value = s('textValue');
 			if (!value.trim()) throw new Error('Thiếu Value');
-			return withTimeout({ selector: requireSelector(), value });
+			return withFrameAndTimeout({ selector: requireSelector(), value });
 		}
 		case 'selectorText': {
 			const text = s('typeText');
@@ -130,22 +138,22 @@ function buildParamObject(
 			const base: Record<string, string> = { selector: requireSelector(), text };
 			const delay = n('delayMs', 0);
 			if (delay > 0) base.delayMs = String(delay);
-			return withTimeout(base);
+			return withFrameAndTimeout(base);
 		}
 		case 'selectorKey': {
 			const key = s('pressKey');
 			if (!key.trim()) throw new Error('Thiếu Key');
-			return withTimeout({ selector: requireSelector(), key });
+			return withFrameAndTimeout({ selector: requireSelector(), key });
 		}
 		case 'selectorSelectValue': {
 			const value = s('textValue');
 			if (!value.trim()) throw new Error('Thiếu Value (option)');
-			return withTimeout({ selector: requireSelector(), value });
+			return withFrameAndTimeout({ selector: requireSelector(), value });
 		}
 		case 'selectorAttribute': {
 			const attributeName = s('attributeName');
 			if (!attributeName.trim()) throw new Error('Thiếu Attribute Name');
-			return withTimeout({ selector: requireSelector(), attributeName });
+			return withFrameAndTimeout({ selector: requireSelector(), attributeName });
 		}
 		case 'queryElements': {
 			const queryType = s('queryType', 'queryType') || 'css';
@@ -154,7 +162,7 @@ function buildParamObject(
 			const base: Record<string, string> = { queryType, queryValue };
 			const valueKind = s('valueKind').trim();
 			if (valueKind) base.valueKind = valueKind;
-			return withTimeout(base);
+			return withFrameAndTimeout(base);
 		}
 		case 'queryHtml': {
 			const queryType = s('queryType', 'queryType') || 'css';
@@ -162,7 +170,7 @@ function buildParamObject(
 			if (!queryValue.trim()) throw new Error('Thiếu Query Value');
 			const base: Record<string, string> = { queryType, queryValue };
 			if (b('outerHtml', false)) base.outerHtml = 'true';
-			return withTimeout(base);
+			return withFrameAndTimeout(base);
 		}
 		case 'filePathEncoding': {
 			const filePath = s('filePath');
@@ -200,11 +208,11 @@ function buildParamObject(
 		case 'setInputFiles': {
 			const filePath = s('filePath');
 			if (!filePath.trim()) throw new Error('Thiếu File Path');
-			return withTimeout({ selector: requireSelector(), filePath });
+			return withFrameAndTimeout({ selector: requireSelector(), filePath });
 		}
 		case 'waitSelector': {
 			const state = s('waitState').trim() || 'visible';
-			return withTimeout({ selector: requireSelector(), state });
+			return withFrameAndTimeout({ selector: requireSelector(), state });
 		}
 		case 'waitLoadState': {
 			const state = s('loadState').trim() || 'load';
@@ -247,7 +255,7 @@ function buildParamObject(
 			return Object.keys(base).length > 0 ? base : undefined;
 		}
 		case 'screenshotElement':
-			return withTimeout({ selector: requireSelector() });
+			return withFrameAndTimeout({ selector: requireSelector() });
 		case 'scriptEvaluate': {
 			const script = s('script');
 			if (!script.trim()) throw new Error('Thiếu Script');

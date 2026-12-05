@@ -309,6 +309,11 @@
 			"description": "Playwright selector: CSS (#id, .class), text=..., xpath=..., v.v. Dùng cho Click, Fill, Wait, …",
 			"placeholder": "#username, text=Đăng nhập, xpath=//button"
 		},
+		"frameSelector": {
+			"displayName": "Frame Selector",
+			"description": "可选：包含目标元素的 iframe 选择器（CSS、XPath、iframe >> nth=N、嵌套用 >>）。留空 = 主页面。",
+			"placeholder": "iframe#content, iframe >> nth=1, //*[@id=\"x\"]/iframe"
+		},
 		"url": {
 			"displayName": "URL",
 			"description": "URL đích (Navigate, Fetch API) hoặc URL mở tab mới (New Page).",

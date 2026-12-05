@@ -22,6 +22,21 @@ const SELECTOR_OPS = operationsWithParamKind(
 	'setInputFiles',
 	'waitSelector',
 );
+/** Ops hỗ trợ iframe — gửi frameSelector trong paramObject. */
+const FRAME_SELECTOR_OPS = operationsWithParamKind(
+	'selector',
+	'selectorForce',
+	'selectorValue',
+	'selectorText',
+	'selectorKey',
+	'selectorSelectValue',
+	'selectorAttribute',
+	'screenshotElement',
+	'setInputFiles',
+	'waitSelector',
+	'queryElements',
+	'queryHtml',
+);
 const SELECTOR_VALUE_OPS = operationsWithParamKind('selectorValue');
 const SELECTOR_TEXT_OPS = operationsWithParamKind('selectorText');
 const SELECTOR_KEY_OPS = operationsWithParamKind('selectorKey');
@@ -75,6 +90,16 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			description:
 				'Playwright selector: CSS (#id, .class), text=..., xpath=..., v.v. Dùng cho Click, Fill, Wait, …',
 			displayOptions: op(...SELECTOR_OPS),
+		},
+		{
+			displayName: 'Frame Selector',
+			name: 'frameSelector',
+			type: 'string',
+			default: '',
+			placeholder: 'iframe#content, iframe >> nth=1, //*[@id="x"]/iframe',
+			description:
+				'Tùy chọn: selector iframe chứa element (CSS, XPath, iframe >> nth=N, nested bằng >>). Để trống = page chính.',
+			displayOptions: op(...FRAME_SELECTOR_OPS),
 		},
 		{
 			displayName: 'URL',
