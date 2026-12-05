@@ -25,7 +25,7 @@ Cấu hình HTTP server chung (port, firewall, `server-config.txt`): `RMIV.WF.CL
 
 ## 1) Cài đặt Playwright
 
-Project tham chiếu NuGet **`Microsoft.Playwright`**. Trên máy chạy worker cần **Chromium** trong `%LOCALAPPDATA%\ms-playwright\` (hoặc `PLAYWRIGHT_BROWSERS_PATH`).
+Project tham chiếu NuGet **`Microsoft.Playwright` 1.64.1** (driver Node **v24.22.1**). Trên máy chạy worker cần **Chromium** khớp bản Playwright trong `%LOCALAPPDATA%\ms-playwright\` (hoặc `PLAYWRIGHT_BROWSERS_PATH`). Nâng Playwright thì phải cài lại plugin Chrome Auto — bundle Chromium cũ không dùng được.
 
 ### Cách khuyến nghị — Offline qua Gateway (máy user không cần internet ngoài / CDN)
 
@@ -71,7 +71,7 @@ Không cần gói `chrome-auto.zip` nếu dùng **`browserType`: `chrome`** ho�
 | `chrome`, `chrome-beta`, `chrome-dev` | Google Chrome / Beta / Dev **cài trên máy worker** |
 | `msedge`, `edge`, `msedge-beta`, `edge-beta`, `msedge-dev`, `edge-dev` | Microsoft Edge **cài trên máy worker** |
 
-**Lưu ý:** Session vẫn là **profile automation riêng** (context Playwright), không tự dùng profile Chrome/Edge bạn mở tay hàng ngày — cần login lại trên session API (cookie lưu trong context đó). Dùng `chrome` khi site/PDF viewer hành xử khác Chromium bundle (vd. nút tải PDF trên viewer).
+**Lưu ý:** `browserType: chrome` / `msedge` — mỗi session dùng **profile tạm riêng** (`user-data-dir`). Không chia sẻ process Chrome với session khác (tránh session mới đóng cửa sổ session đang chạy). Login cookie không dùng chung giữa các session.
 
 Nếu chưa cài Chrome/Edge, connect với `browserType: "chrome"` sẽ lỗi (Playwright không tìm được channel).
 
@@ -125,7 +125,7 @@ Mỗi instance `WebAutomationManager` = **một browser + một context + một 
 | `WebBytesResponse` | `ContentBase64`, `ContentByteLength`, `ContentMd5` — ảnh chụp màn hình |
 | `WebScriptResponse` | `ResultJson` — kết quả `Evaluate` / `RunJavaScript` / `RunScript` (JSON string) |
 | `WebListResponse` | `Values` (mảng string), `Count` — danh sách kết quả tìm element |
-| `WebDownloadHtmlResponse` | `SavedFullPath`, `ContentByteLength` — lưu file (`DownloadFullHtml`, `DownloadActivePageToFile`) |
+| `WebDownloadHtmlResponse` | `SavedFullPath`, `ContentByteLength`, `SuggestedFileName`, `Url` — lưu file (`DownloadFullHtml`, `DownloadActivePageToFile`, `ClickAndWaitForDownload`, `WaitForDownload`) |
 | `WebApiResponse` | `StatusCode`, `StatusText`, `ContentType`, `Body`, `HeadersJson` — HTTP request qua session browser |
 
 Factory: `WebAccessResponse.Ok()`, `WebAccessResponse.Fail(message)`.
@@ -146,7 +146,18 @@ Qua HTTP, object `Result` trong `ApiResponse` phản ánh các field trên. Ản
 | **Mặc định** | Giá trị khi bỏ qua |
 | **Mô tả** | Ý nghĩa và ví dụ |
 
-**Selector** (dùng chung): chuỗi Playwright — CSS (`#id`, `.class`), `text=Đăng nhập`, `xpath=//button`, v.v.
+**Selector** (dùng chung): CSS (`#id`, `.class`, `button.submit`), `text=Đăng nhập`, hoặc **XPath copy từ DevTools** (`//*[@id="btn"]`, tự thêm `xpath=`).
+
+**`frameSelector` (iframe):** tham số tùy chọn trên các hàm thao tác / đọc element. Khi target nằm trong iframe, gửi `frameSelector` trỏ tới thẻ `<iframe>` trên page (hoặc frame cha). Không gửi = page chính như cũ.
+
+| Tình huống | `frameSelector` |
+|------------|-----------------|
+| Copy XPath từ DevTools | `//*[@id="LAY_app_body"]/div[3]/iframe` (tự nhận XPath) |
+| 1 iframe CSS | `iframe#content`, `iframe[name=main]` |
+| Nhiều iframe cùng cấp | `iframe >> nth=1` (0-based) hoặc XPath `.../div[3]/iframe` |
+| Nested | Nối bằng `>>`: `iframe#outer >> iframe#inner` |
+
+**Hàm hỗ trợ `frameSelector`:** `Click`, `DoubleClick`, `Fill`, `Type`, `Press`, `SelectOption`, `Check`, `Uncheck`, `Hover`, `SetInputFiles`, `GetText`, `GetInnerText`, `GetInputValue`, `GetAttribute`, `FindElements`, `GetHtml`, `IsVisible`, `IsChecked`, `IsEnabled`, `WaitForSelector`, `ScreenshotElement`, `ClickAndWaitForDownload`, `ClickAndWaitForNewPage`.
 
 ### Kiểm tra element trước khi thực hiện lệnh
 
@@ -227,8 +238,11 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element cần click |
-| `timeoutMs` | `int?` | Không | `null` | Chờ element (ms) |
-| `force` | `bool` | Không | `false` | `true` = click kể cả element bị che / không actionable |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
+| `timeoutMs` | `int?` | Không | `null` | Chờ element (ms). Không gửi → `defaultTimeoutMs` lúc connect → `webDefaultTimeoutMs` trong server-config (mặc định **30s**) |
+| `force` | `bool` | Không | `false` | Giữ tương thích; **Click luôn force** trên worker (không cần gửi từng nút) |
+
+**Hành vi chống flaky (tự động trên worker):** `scrollIntoView` rồi **force click** — không chờ actionable (overlay/spinner). Workflow cũ không cần sửa từng nút / thêm `force`.
 
 **Output:** `WebAccessResponse`.
 
@@ -239,6 +253,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element cần double-click |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
 **Output:** `WebAccessResponse`.
@@ -251,6 +266,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | `input`, `textarea`, `[contenteditable]` |
 | `value` | `string` | **Có** | — | Nội dung điền (xóa giá trị cũ trước khi ghi) |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
 **Output:** `WebAccessResponse`.
@@ -263,6 +279,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element nhận phím |
 | `text` | `string` | **Có** | — | Chuỗi gõ lần lượt từng ký tự |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `delayMs` | `int?` | Không | `null` | Độ trễ giữa các ký tự (ms) |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
@@ -276,6 +293,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element focus trước khi gửi phím |
 | `key` | `string` | **Có** | — | Tên phím: `Enter`, `Tab`, `ArrowDown`, `Control+A`, … |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
 **Output:** `WebAccessResponse`.
@@ -288,6 +306,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Thẻ `<select>` |
 | `value` | `string` | **Có** | — | `value` hoặc label option cần chọn |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
 **Output:** `WebAccessResponse`.
@@ -299,6 +318,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Checkbox / radio |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
 **Output:** `WebAccessResponse`.
@@ -310,6 +330,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Checkbox |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
 **Output:** `WebAccessResponse`.
@@ -321,6 +342,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element cần hover |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
 **Output:** `WebAccessResponse`.
@@ -333,6 +355,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | `input[type=file]` |
 | `filePath` | `string` | **Có** | — | Đường dẫn file **trên máy worker** (absolute hoặc relative) |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = kiểm tra ngay, không có element → lỗi (không chờ ~30s) |
 
 **Output:** `WebAccessResponse`.
@@ -346,6 +369,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element cần đọc |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element xuất hiện (ms). `null` = không chờ; không có element → lỗi ngay (xem [Kiểm tra element](#kiểm-tra-element-trước-khi-thực-hiện-lệnh)) |
 
 **Output:** `WebTextResponse` — `Value` = text content (có thể `null` nếu không có node text).
@@ -357,6 +381,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element cần đọc |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element (ms) |
 
 **Output:** `WebTextResponse` — `Value` = inner text hiển thị.
@@ -368,6 +393,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | `input`, `textarea`, `select` |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element (ms) |
 
 **Output:** `WebTextResponse` — `Value` = giá trị hiện tại của control.
@@ -380,6 +406,7 @@ Qua HTTP (`/web-auto/command`), truyền input bằng **`paramObject`** (khuyế
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element |
 | `attributeName` | `string` | **Có** | — | Tên attribute: `href`, `src`, `value`, `class`, … |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element (ms) |
 
 **Output:** `WebTextResponse` — `Value` = giá trị attribute (hoặc `null`).
@@ -429,9 +456,46 @@ Lưu toàn bộ HTML document ra file trên **máy worker** (khác `GetContent` 
 
 ---
 
+#### `ClickAndWaitForDownload`
+
+Click nút/link **tải file** (attachment download) và **chờ** Playwright nhận download, rồi lưu ra ổ worker. Context đã `AcceptDownloads=true` — thường không hiện prompt Chromium “Allow multiple downloads”.
+
+| Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
+|-------|------|----------|----------|--------|
+| `selector` | `string` | **Có** | — | Nút/link kích hoạt download |
+| `filePath` | `string` | **Có** | — | File đích (`D:\temp\a.xlsx`) **hoặc thư mục** (`D:\temp\`) — thư mục dùng tên từ browser / `fileName` |
+| `fileName` | `string` | Không | null | Đổi tên khi `filePath` là thư mục; không gửi → `SuggestedFilename` từ download |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa nút/link; không gửi = page chính |
+| `timeoutMs` | `int?` | Không | `null` | Chờ download bắt đầu (ms) |
+| `force` | `bool` | Không | `false` | Playwright `force` click |
+
+**Output:** `WebDownloadHtmlResponse` — `SavedFullPath`, `ContentByteLength`, `SuggestedFileName`, `Url`.
+
+```json
+{
+  "sessionId": "...",
+  "function": "ClickAndWaitForDownload",
+  "paramObject": {
+    "selector": "a.download-xlsx",
+    "filePath": "D:\\temp\\",
+    "timeoutMs": "60000"
+  }
+}
+```
+
+**Khác `DownloadActivePageToFile`:** hàm này bắt **event download** sau click; `DownloadActivePageToFile` GET URL tab (PDF inline).
+
+---
+
+#### `WaitForDownload`
+
+Chờ download sau khi đã `Click` / thao tác khác (không kèm click). Cùng `filePath` / `fileName` / `timeoutMs` như trên.
+
+---
+
 #### `DownloadActivePageToFile`
 
-GET URL của **tab active** qua cookie/session browser (cùng cơ chế `FetchApi`), ghi **bytes** ra file trên worker — dùng khi tab mới hiển thị **PDF inline** (Chrome PDF viewer) sau `ClickAndWaitForNewPage` / `Navigate`.
+GET/lưu bytes PDF của **tab active** trên worker. Thứ tự: **(1)** body response navigation khi tab load PDF (cùng luồng viewer, tránh URL một lần); **(2)** `fetch` trong trang (`credentials: include`); **(3)** GET qua `APIRequest` + cookie. Dùng sau `ClickAndWaitForNewPage` / `Navigate` khi PDF hiển thị inline.
 
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
@@ -456,6 +520,7 @@ Tìm **tất cả** element khớp `queryType` / `queryValue`; trả **list** gi
 | `queryType` | `string` | **Có** | — | `id`, `class`, `xpath`, `css`, `tag` |
 | `queryValue` | `string` | **Có** | — | Giá trị tương ứng (xem bảng `queryType` ở trên) |
 | `valueKind` | `string` | Không | `"innerText"` | Loại giá trị lấy ra (mỗi element một phần tử trong `Values`) |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element đầu tiên xuất hiện (ms) |
 
 **`valueKind` hỗ trợ:** `innerText`, `text` / `textContent`, `innerHtml`, `outerHtml`, `value`, hoặc tên attribute (`href`, `src`, `class`, …).
@@ -487,6 +552,7 @@ Lấy HTML bên trong (hoặc bao gồm chính element) của mọi element kh�
 | `queryType` | `string` | **Có** | — | `id`, `class`, `xpath`, `css`, `tag` |
 | `queryValue` | `string` | **Có** | — | Giá trị query |
 | `outerHtml` | `bool` | Không | `false` | `false` = `innerHTML`; `true` = `outerHTML` |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element đầu tiên (ms) |
 
 **Output:** `WebListResponse` — mỗi phần tử `Values` là HTML của một element khớp.
@@ -513,6 +579,7 @@ Lấy HTML bên trong (hoặc bao gồm chính element) của mọi element kh�
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element kiểm tra |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element (ms) |
 
 **Output:** `WebBoolResponse` — `Value` = `true` nếu visible.
@@ -524,6 +591,7 @@ Lấy HTML bên trong (hoặc bao gồm chính element) của mọi element kh�
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Checkbox / radio |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element (ms) |
 
 **Output:** `WebBoolResponse`.
@@ -535,6 +603,7 @@ Lấy HTML bên trong (hoặc bao gồm chính element) của mọi element kh�
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element kiểm tra |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element (ms) |
 
 **Output:** `WebBoolResponse`.
@@ -549,6 +618,7 @@ Lấy HTML bên trong (hoặc bao gồm chính element) của mọi element kh�
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Selector chờ |
 | `state` | `string` | Không | `"visible"` | `visible`, `attached`, `detached`, `hidden` |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Thời gian chờ tối đa (ms) |
 
 **Output:** `WebAccessResponse`.
@@ -559,10 +629,16 @@ Lấy HTML bên trong (hoặc bao gồm chính element) của mọi element kh�
 
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
-| `state` | `string` | Không | `"load"` | `load`, `domcontentloaded`, `networkidle` |
-| `timeoutMs` | `int?` | Không | `null` | Timeout (ms) |
+| `state` | `string` | Không | `"load"` | `load`, `domcontentloaded`, `networkidle` (alias: `network-idle`, `network_idle`) |
+| `timeoutMs` | `int?` | Không | `null` | Timeout (ms). **`networkidle`:** không gửi → **5 phút (300000)**. `load` / `domcontentloaded`: theo `defaultTimeoutMs` lúc connect / 30s |
 
-**Output:** `WebAccessResponse`.
+**`networkidle`:** (tracker session, không dùng sticky Playwright)
+1. Đợi **không còn HTTP request đang mở** liên tục **1 giây** → trả OK.
+2. Trong 1s đó nếu có request mới → đợi **hết** các request đang mở → **đếm lại 1s** im lặng từ đầu.
+3. Lặp đến khi đủ 1s im lặng hoặc hết `timeoutMs` (mặc định **5 phút** nếu không gửi).
+Bỏ qua `websocket` / `eventsource` / `data:` / `blob:`. State lạ → lỗi (không âm thầm đổi thành `load`).
+
+**Output:** `WebAccessResponse` (`Message` = state đã chờ).
 
 ---
 
@@ -643,6 +719,7 @@ var api = web.FetchApi("https://portal.example.com/api/user/profile");
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element cần chụp |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ element (ms) |
 | `delayMs` | `int?` | Không | `null` | Chờ thêm (ms) trước khi chụp — xem `Screenshot` |
 | `disableAnimations` | `bool` | Không | `false` | `true` = tắt CSS animation khi chụp |
@@ -745,11 +822,12 @@ Chạy mã **như gõ trong DevTools Console** (`eval` trên trang). Không cầ
 
 #### `ClickAndWaitForNewPage`
 
-Click trên tab active và **chờ** tab/cửa sổ mới (JavaScript `window.open`, link `target="_blank"`). Tab mới được đăng ký và trở thành **active**.
+Click trên tab active và **chờ** tab/cửa sổ mới (JavaScript `window.open`, link `target="_blank"`). Tab mới được đăng ký, trở thành **active**, rồi worker **chờ URL thật + load** (popup PDF thường mở `about:blank` trước — nếu tải/ngay sau click quá sớm sẽ lỗi).
 
 | Input | Kiểu | Bắt buộc | Mặc định | Mô tả |
 |-------|------|----------|----------|--------|
 | `selector` | `string` | **Có** | — | Element cần click |
+| `frameSelector` | `string` | Không | `null` | Selector iframe chứa element; không gửi = page chính |
 | `timeoutMs` | `int?` | Không | `null` | Chờ tab mới (ms); không gửi → `DefaultTimeoutMs` hoặc **30000** |
 | `force` | `bool` | Không | `false` | Playwright `force` click |
 
@@ -789,10 +867,9 @@ Chờ tab mới xuất hiện **không** kèm click (đã click tay hoặc `Clic
 #### Luồng mẫu: click → PDF popup → lưu file
 
 1. `web-auto/connect` (đã login portal).
-2. `ClickAndWaitForNewPage` — selector nút/link mở PO PDF.
-3. (Tuỳ chọn) `WaitForLoadState` với `networkidle` hoặc `WaitForTimeout` vài giây.
-4. `GetUrl` — xác nhận URL PDF (vd. `dyncon?...`).
-5. `DownloadActivePageToFile` — lưu PDF (file đầy đủ **hoặc** thư mục + `fileName`).
+2. `ClickAndWaitForNewPage` — selector nút/link mở PO PDF (đã chờ load tab popup; `timeoutMs` ≥ 60000 nếu PDF nặng).
+3. (Tuỳ chọn) `GetUrl` — xác nhận URL PDF (vd. `dyncon?...`).
+4. `DownloadActivePageToFile` — `filePath`: `D:\temp\PO-4500715007.pdf`.
 
 ```json
 {
@@ -805,22 +882,7 @@ Chờ tab mới xuất hiện **không** kèm click (đã click tay hoặc `Clic
 }
 ```
 
-Hoặc thư mục đích + tên file:
-
-```json
-{
-  "sessionId": "...",
-  "function": "DownloadActivePageToFile",
-  "paramObject": {
-    "filePath": "E:\\History\\NEXUS\\DATA\\",
-    "fileName": "PO-4500715007.pdf",
-    "timeoutMs": "120000",
-    "requirePdfSignature": "true"
-  }
-}
-```
-
-6. `CloseAllPagesExcept` — `keepPageIndex`: `0` (đóng popup, về trang list).
+5. `CloseAllPagesExcept` — `keepPageIndex`: `0` (đóng popup, về trang list).
 
 **Thay thế:** `GetAttribute(href)` + `Navigate` nếu link có URL tĩnh — không cần tab mới.
 
@@ -1036,6 +1098,20 @@ Response thành công (`Result`):
 }
 ```
 
+Element trong **iframe** — thêm `frameSelector` (tùy chọn; không gửi = page chính). Chi tiết cú pháp và danh sách hàm: [§4 `frameSelector`](#4-api-webautomationmanager).
+
+```json
+{
+  "sessionId": "6b4c0d13-cf0d-4d30-b2fc-a1a31f252d44",
+  "function": "Fill",
+  "paramObject": {
+    "selector": "#username",
+    "value": "admin",
+    "frameSelector": "iframe#content"
+  }
+}
+```
+
 ### 5.8 Ví dụ `command` — chờ và đọc text
 
 ```json
@@ -1107,6 +1183,8 @@ POST /web-auto/disconnect
 
 Tên field trong **`paramObject`** trùng tên tham số C#. Cột **Bắt buộc** = phải có trong `paramObject` (hoặc `params` đúng thứ tự).
 
+`frameSelector` (tùy chọn) — element trong iframe; chi tiết: [§4 `frameSelector`](#4-api-webautomationmanager).
+
 | `function` | Input | Kiểu | Bắt buộc | Mặc định | Mô tả ngắn |
 |------------|-------|------|----------|----------|------------|
 | **Navigate** | `url` | string | Có | — | URL đích |
@@ -1115,51 +1193,72 @@ Tên field trong **`paramObject`** trùng tên tham số C#. Cột **Bắt buộ
 | **GoForward** | `timeoutMs` | int | Không | null | |
 | **Reload** | `timeoutMs` | int | Không | null | |
 | **Click** | `selector` | string | Có | — | Playwright selector |
+| | `frameSelector` | string | Không | null | Iframe chứa element; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | | `force` | bool | Không | false | Click kể cả bị che |
 | **DoubleClick** | `selector` | string | Có | — | |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **Fill** | `selector` | string | Có | — | input/textarea |
 | | `value` | string | Có | — | Nội dung điền |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **Type** | `selector` | string | Có | — | |
 | | `text` | string | Có | — | Gõ từng ký tự |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `delayMs` | int | Không | null | Trễ giữa ký tự (ms) |
 | | `timeoutMs` | int | Không | null | |
 | **Press** | `selector` | string | Có | — | |
 | | `key` | string | Có | — | `Enter`, `Tab`, … |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **SelectOption** | `selector` | string | Có | — | `<select>` |
 | | `value` | string | Có | — | value/label option |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **Check** / **Uncheck** | `selector` | string | Có | — | |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **Hover** | `selector` | string | Có | — | |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **SetInputFiles** | `selector` | string | Có | — | `input[type=file]` |
 | | `filePath` | string | Có | — | Path trên **máy worker** |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **GetText** / **GetInnerText** / **GetInputValue** | `selector` | string | Có | — | → `Result.Value` |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **GetAttribute** | `selector`, `attributeName` | string | Có | — | `href`, `value`, … |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **GetTitle** / **GetUrl** / **GetContent** | — | — | — | — | Không input |
 | **DownloadFullHtml** | `filePath` | string | Có | — | Lưu HTML ra file worker |
 | | `encodingName` | string | Không | utf-8 | |
-| **DownloadActivePageToFile** | `filePath` | string | Có | — | File đích **hoặc thư mục** trên worker |
-| | `fileName` | string | Không | null | Bắt buộc nếu `filePath` là folder; không gửi → Content-Disposition / `download.pdf` |
-| | `timeoutMs` | int | Không | null | Timeout HTTP GET (ms) |
-| | `failOnHttpError` | bool | Không | true | `false` = vẫn lưu body khi HTTP 4xx/5xx |
-| | `requirePdfSignature` | bool | Không | true | `false` = không kiểm tra header `%PDF` |
+| **DownloadActivePageToFile** | `filePath` | string | Có | — | GET URL tab active (cookie) → file bytes (PDF, …) |
+| | `timeoutMs` | int | Không | null | |
+| | `failOnHttpError` | bool | Không | true | |
+| **ClickAndWaitForDownload** | `selector` | string | Có | — | Click + chờ file download → lưu worker |
+| | `filePath` | string | Có | — | File đích hoặc thư mục |
+| | `fileName` | string | Không | null | Đổi tên khi `filePath` là folder |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
+| | `timeoutMs` | int | Không | null | |
+| | `force` | bool | Không | false | |
+| **WaitForDownload** | `filePath` | string | Có | — | Chờ download (sau Click riêng) |
+| | `fileName` | string | Không | null | |
+| | `timeoutMs` | int | Không | null | |
 | **ClickAndWaitForNewPage** | `selector` | string | Có | — | Click + chờ `window.open` / tab mới → `Value` JSON |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | | `force` | bool | Không | false | |
 | **WaitForNewPage** | `timeoutMs` | int | Không | null | Chờ tab mới (sau click trước đó) |
 | **FindElements** | `queryType`, `queryValue` | string | Có | — | id / class / xpath / css / tag |
 | | `valueKind` | string | Không | innerText | innerText, href, … |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **GetHtml** | `queryType`, `queryValue` | string | Có | — | |
 | | `outerHtml` | bool | Không | false | false=inner, true=outer |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **FetchApi** | `url` | string | Có | — | HTTP qua cookie session browser |
 | | `method` | string | Không | GET | POST, PUT, … |
@@ -1168,9 +1267,11 @@ Tên field trong **`paramObject`** trùng tên tham số C#. Cột **Bắt buộ
 | | `timeoutMs` | int | Không | null | |
 | | `failOnHttpError` | bool | Không | false | Lỗi khi status ≠ 2xx/3xx |
 | **IsVisible** / **IsChecked** / **IsEnabled** | `selector` | string | Có | — | → bool |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **WaitForSelector** | `selector` | string | Có | — | |
 | | `state` | string | Không | `visible` | `attached`, `hidden`, … |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | **WaitForLoadState** | `state` | string | Không | `load` | `networkidle`, … |
 | | `timeoutMs` | int | Không | null | |
@@ -1179,6 +1280,7 @@ Tên field trong **`paramObject`** trùng tên tham số C#. Cột **Bắt buộ
 | | `delayMs` | int | Không | null | Chờ thêm trước khi chụp (biểu đồ) |
 | | `disableAnimations` | bool | Không | false | `true` = hành vi Playwright cũ |
 | **ScreenshotElement** | `selector` | string | Có | — | → `Result.ContentBase64`, `ContentMd5` |
+| | `frameSelector` | string | Không | null | Iframe; không gửi = page chính |
 | | `timeoutMs` | int | Không | null | |
 | | `delayMs` | int | Không | null | |
 | | `disableAnimations` | bool | Không | false | |
@@ -1201,7 +1303,7 @@ Tên field trong **`paramObject`** trùng tên tham số C#. Cột **Bắt buộ
 
 | Hành vi | Chi tiết |
 |---------|----------|
-| `MaxWebSessions` | Mặc định **5** session web đồng thời |
+| `MaxWebSessions` | Mặc định **20** session web đồng thời |
 | Idle timeout | **Mặc định 5 phút** không có request → tự đóng browser. Ghi đè `idleTimeoutMinutes` khi **`connect`** hoặc trên từng **`command`** (cùng body JSON). Timer quét mỗi **1 phút**. |
 | `GET /web-auto/session/list` | Liệt kê mọi session (headless + có UI). Cần `api-key`. |
 | `GET /web-auto/sessions` | Alias của `session/list`. |
@@ -1223,7 +1325,7 @@ api-key: <key>
   "Success": true,
   "Result": {
     "totalSessions": 2,
-    "maxSessions": 5,
+    "maxSessions": 20,
     "sessions": [
       {
         "sessionId": "6b4c0d13-cf0d-4d30-b2fc-a1a31f252d44",
