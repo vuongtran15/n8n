@@ -33,8 +33,7 @@ export class RmWebAutoWorkflow implements INodeType {
 		icon: 'file:rmWebAutoWorkflow.svg',
 		group: ['transform'],
 		version: 1,
-		description:
-			'Web Automation',
+		description: 'Tự động hóa Website / Web 自动化',
 		subtitle: '={{$parameter["operation"]}}',
 		defaults: {
 			name: 'RM WEB AUTO',
@@ -51,35 +50,38 @@ export class RmWebAutoWorkflow implements INodeType {
 		},
 		properties: [
 			{
-				displayName: 'Operation',
+				displayName: 'Thao tác / 操作',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
 				options: [
 					{
-						name: 'Connect',
+						name: 'Kết nối / 连接',
 						value: 'connect',
-						description: 'POST /web-auto/connect — mở browser Playwright với sessionId (GUID)',
-						action: 'Connect browser',
+						description:
+							'POST /web-auto/connect — mở browser Playwright với sessionId (GUID). / POST /web-auto/connect — 用 sessionId (GUID) 打开 Playwright 浏览器。',
+						action: 'Kết nối trình duyệt / 连接浏览器',
 					},
 					{
-						name: 'Disconnect',
+						name: 'Ngắt kết nối / 断开连接',
 						value: 'disconnect',
-						description: 'POST /web-auto/disconnect — đóng browser và giải phóng session',
-						action: 'Disconnect session',
+						description:
+							'POST /web-auto/disconnect — đóng browser và giải phóng session. / POST /web-auto/disconnect — 关闭浏览器并释放会话。',
+						action: 'Ngắt kết nối session / 断开会话',
 					},
 					{
-						name: 'Session Check',
+						name: 'Kiểm tra session / 检查会话',
 						value: 'sessionCheck',
-						description: 'POST /web-auto/session/check — kiểm tra session còn active',
-						action: 'Check session',
+						description:
+							'POST /web-auto/session/check — kiểm tra session còn active. / POST /web-auto/session/check — 检查会话是否仍活跃。',
+						action: 'Kiểm tra session / 检查会话',
 					},
 					{
-						name: 'Kill All Sessions',
+						name: 'Kill tất cả session / 终止所有会话',
 						value: 'killAllSessions',
 						description:
-							'POST /web-auto/session/kill-all — đóng hết browser web (headless + có UI). Không cần sessionId.',
-						action: 'Kill all web sessions',
+							'POST /web-auto/session/kill-all — đóng hết browser web (headless + có UI). Không cần sessionId. / POST /web-auto/session/kill-all — 关闭全部 Web 浏览器（headless + 有 UI）。无需 sessionId。',
+						action: 'Kill tất cả session web / 终止所有 Web 会话',
 					},
 					...WEB_COMMAND_DEFINITIONS.map((cmd) => ({
 						name: cmd.displayName,

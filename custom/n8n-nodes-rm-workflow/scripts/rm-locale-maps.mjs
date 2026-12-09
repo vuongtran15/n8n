@@ -21,13 +21,15 @@ export const LABEL_VI = {
 	'Browser Type': 'Loại trình duyệt',
 	Headless: 'Headless',
 	'Start URL': 'URL khởi đầu',
-	Selector: 'Selector',
-	URL: 'URL',
-	'HTTP Method': 'Phương thức HTTP',
-	'Keep Page Index': 'Giữ Page Index',
-	'File Name': 'Tên file',
-	'Require PDF Signature': 'Require PDF Signature',
-	'Fail On HTTP Error': 'Fail On HTTP Error',
+	Selector: 'Selector / 选择器',
+	URL: 'URL / URL',
+	'HTTP Method': 'Phương thức HTTP / HTTP 方法',
+	'Keep Page Index': 'Keep Page Index / 保留页索引',
+	'File Name': 'Tên file / 文件名',
+	'Require PDF Signature': 'Require PDF Signature / 校验 PDF 签名',
+	'Fail On HTTP Error': 'Fail On HTTP Error / HTTP 错误时失败',
+	'Use Frame Selector': 'Dùng Frame Selector / 使用 Frame Selector',
+	'Frame Selector': 'Frame Selector / Frame Selector',
 };
 
 export const OP_NAME_VI = {

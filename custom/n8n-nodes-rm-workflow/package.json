@@ -5,10 +5,11 @@
   "license": "MIT",
   "keywords": ["n8n-community-node-package", "rm-workflow"],
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/generate-translations.mjs && node scripts/copy-codex.mjs",
+    "build": "tsc -p tsconfig.json && node scripts/generate-translations.mjs && node scripts/sync-web-auto-bilingual.mjs && node scripts/copy-codex.mjs",
     "watch": "tsc -p tsconfig.json --watch",
     "clean": "rimraf dist",
-    "generate:translations": "node scripts/generate-translations.mjs"
+    "generate:translations": "node scripts/generate-translations.mjs",
+    "sync:web-auto-i18n": "node scripts/sync-web-auto-bilingual.mjs"
   },
   "files": ["dist"],
   "dependencies": {

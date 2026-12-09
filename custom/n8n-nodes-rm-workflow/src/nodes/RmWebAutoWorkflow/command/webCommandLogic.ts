@@ -207,6 +207,36 @@ function buildParamObject(
 			if (!requirePdfSignature) base.requirePdfSignature = 'false';
 			return withTimeout(base);
 		}
+		case 'clickAndWaitForDownload': {
+			const filePath = s('filePath');
+			if (!filePath.trim()) throw new Error('Thiếu File Path');
+			const base: Record<string, string> = {
+				selector: requireSelector(),
+				filePath,
+			};
+			const fileName = preferStr(
+				useInputJsonFields,
+				itemJson,
+				'fileName',
+				ctx.getNodeParameter('downloadFileName', itemIndex, '') as string,
+			).trim();
+			if (fileName) base.fileName = fileName;
+			if (b('forceClick', false)) base.force = 'true';
+			return withFrameAndTimeout(base);
+		}
+		case 'waitForDownload': {
+			const filePath = s('filePath');
+			if (!filePath.trim()) throw new Error('Thiếu File Path');
+			const base: Record<string, string> = { filePath };
+			const fileName = preferStr(
+				useInputJsonFields,
+				itemJson,
+				'fileName',
+				ctx.getNodeParameter('downloadFileName', itemIndex, '') as string,
+			).trim();
+			if (fileName) base.fileName = fileName;
+			return withTimeout(base);
+		}
 		case 'setInputFiles': {
 			const filePath = s('filePath');
 			if (!filePath.trim()) throw new Error('Thiếu File Path');

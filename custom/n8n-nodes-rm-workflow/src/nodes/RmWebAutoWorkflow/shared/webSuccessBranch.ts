@@ -5,15 +5,15 @@ export const WEB_SUCCESS_BRANCH_OUTPUTS = `={{!!$parameter.branchOnSuccess ? ['m
 export function getWebSuccessBranchProperties(): INodeProperties[] {
 	return [
 		{
-			displayName: 'Branch on Success',
+			displayName: 'Phân nhánh khi thành công / 成功时分支',
 			name: 'branchOnSuccess',
 			type: 'boolean',
 			default: false,
 			description:
-				'Khi bật: 2 output — Success / Failed. Success = envelope.Success === true và (nếu có) Result.Success !== false. Khi tắt: một output cho mọi item.',
+				'Khi bật: 2 output — Success / Failed. Success = envelope.Success === true và (nếu có) Result.Success !== false. Khi tắt: một output cho mọi item. / 启用时：2 个输出 — Success / Failed。Success = envelope.Success === true 且（若有）Result.Success !== false。关闭时：所有 item 走单一输出。',
 		},
 		{
-			displayName: 'Success Branching',
+			displayName: 'Phân nhánh thành công / 成功分支说明',
 			name: 'branchOnSuccessInfo',
 			type: 'notice',
 			default: '',
@@ -26,15 +26,15 @@ export function getWebSuccessBranchProperties(): INodeProperties[] {
 				theme: 'info',
 			},
 			description:
-				'Success: HTTP Success=true và (nếu Result có Success) Result.Success=true. Failed: Success=false, Result.Success=false (vd. timeout selector), hoặc Continue On Fail.',
+				'Success: HTTP Success=true và (nếu Result có Success) Result.Success=true. Failed: Success=false, Result.Success=false (vd. timeout selector), hoặc Continue On Fail. / Success：HTTP Success=true，且（若 Result 含 Success）Result.Success=true。Failed：Success=false、Result.Success=false（如 selector 超时），或 Continue On Fail。',
 		},
 		{
-			displayName: 'Throw on Success False',
+			displayName: 'Ném lỗi khi Success = false / Success 为 false 时抛错',
 			name: 'throwOnSuccessFalse',
 			type: 'boolean',
 			default: false,
 			description:
-				'Khi bật: nếu envelope Success !== true hoặc Result.Success === false thì ném exception. Message ưu tiên Result.Message rồi Message. Vẫn tôn trọng Continue On Fail của n8n.',
+				'Khi bật: nếu envelope Success !== true hoặc Result.Success === false thì ném exception. Message ưu tiên Result.Message rồi Message. Vẫn tôn trọng Continue On Fail của n8n. / 启用后：若 envelope Success !== true 或 Result.Success === false 则抛异常。错误信息优先 Result.Message，其次 Message。仍遵循 n8n 的 Continue On Fail。',
 		},
 	];
 }

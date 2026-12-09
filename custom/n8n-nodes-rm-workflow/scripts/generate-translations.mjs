@@ -145,36 +145,38 @@ const LABEL_ZH = {
 	'Slow Mo (Ms)': '慢动作（毫秒）',
 	'User Agent': 'User-Agent',
 	'Default Timeout (Ms)': '默认超时（毫秒）',
-	Selector: '选择器',
-	URL: 'URL',
-	'HTTP Method': 'HTTP 方法',
-	'Headers JSON': 'Headers JSON',
-	'Request Body': '请求体',
-	'Fail On HTTP Error': 'HTTP 错误时失败',
-	'File Name': '文件名',
-	'Require PDF Signature': '校验 PDF 签名',
-	Value: '值',
-	Text: '文本',
-	Key: '键',
-	'Attribute Name': '属性名',
-	'Force Click': '强制点击',
-	'Query Type': '查询类型',
-	'Query Value': '查询值',
-	'Value Kind': '值类型',
-	'Outer HTML': '外部 HTML',
-	'File Path': '文件路径',
-	'Encoding Name': '编码名称',
-	'Wait State': '等待状态',
-	'Load State': '加载状态',
-	'Wait (Ms)': '等待（毫秒）',
-	'Timeout (Ms)': '超时（毫秒）',
-	'Type Delay (Ms)': '输入延迟（毫秒）',
-	'Full Page': '整页',
-	Script: '脚本',
-	'Arg JSON': '参数 JSON',
-	Code: '代码',
-	'Page Index': '页索引',
-	'Keep Page Index': '保留页索引',
+	Selector: 'Selector / 选择器',
+	URL: 'URL / URL',
+	'HTTP Method': 'Phương thức HTTP / HTTP 方法',
+	'Headers JSON': 'Headers JSON / Headers JSON',
+	'Request Body': 'Request Body / 请求体',
+	'Fail On HTTP Error': 'Fail On HTTP Error / HTTP 错误时失败',
+	'File Name': 'Tên file / 文件名',
+	'Require PDF Signature': 'Require PDF Signature / 校验 PDF 签名',
+	Value: 'Value / 值',
+	Text: 'Text / 文本',
+	Key: 'Key / 键',
+	'Attribute Name': 'Attribute Name / 属性名',
+	'Force Click': 'Force Click / 强制点击',
+	'Query Type': 'Query Type / 查询类型',
+	'Query Value': 'Query Value / 查询值',
+	'Value Kind': 'Value Kind / 值类型',
+	'Outer HTML': 'Outer HTML / 外部 HTML',
+	'File Path': 'File Path / 文件路径',
+	'Encoding Name': 'Encoding Name / 编码名称',
+	'Wait State': 'Wait State / 等待状态',
+	'Load State': 'Load State / 加载状态',
+	'Wait (Ms)': 'Wait (Ms) / 等待（毫秒）',
+	'Timeout (Ms)': 'Timeout (Ms) / 超时（毫秒）',
+	'Type Delay (Ms)': 'Type Delay (Ms) / 输入延迟（毫秒）',
+	'Full Page': 'Full Page / 整页',
+	Script: 'Script / 脚本',
+	'Arg JSON': 'Arg JSON / 参数 JSON',
+	Code: 'Code / 代码',
+	'Page Index': 'Page Index / 页索引',
+	'Keep Page Index': 'Keep Page Index / 保留页索引',
+	'Use Frame Selector': 'Dùng Frame Selector / 使用 Frame Selector',
+	'Frame Selector': 'Frame Selector / Frame Selector',
 };
 
 /** Operation option name translations (en -> zh) */
@@ -519,43 +521,33 @@ function buildNodeView(properties, locale) {
 	return nodeView;
 }
 
-/** Props / overrides only in local package (not yet in KT-Node source JSON). */
+/**
+ * Props / overrides only in local package (not yet in KT-Node source JSON).
+ * Note: RM WEB AUTO vi/zh are overwritten after this script by sync-web-auto-bilingual.mjs
+ * (bilingual VI / ZH strings from compiled node source).
+ */
+const WEB_AUTO_BILINGUAL_BRANCH = {
+	branchOnSuccess: {
+		displayName: 'Phân nhánh khi thành công / 成功时分支',
+		description:
+			'Khi bật: 2 output — Success / Failed. Success = envelope.Success === true và (nếu có) Result.Success !== false. Khi tắt: một output cho mọi item. / 启用时：2 个输出 — Success / Failed。Success = envelope.Success === true 且（若有）Result.Success !== false。关闭时：所有 item 走单一输出。',
+	},
+	branchOnSuccessInfo: {
+		displayName: 'Phân nhánh thành công / 成功分支说明',
+		description:
+			'Success: HTTP Success=true và (nếu Result có Success) Result.Success=true. Failed: Success=false, Result.Success=false (vd. timeout selector), hoặc Continue On Fail. / Success：HTTP Success=true，且（若 Result 含 Success）Result.Success=true。Failed：Success=false、Result.Success=false（如 selector 超时），或 Continue On Fail。',
+	},
+	throwOnSuccessFalse: {
+		displayName: 'Ném lỗi khi Success = false / Success 为 false 时抛错',
+		description:
+			'Khi bật: nếu envelope Success !== true hoặc Result.Success === false thì ném exception. Message ưu tiên Result.Message rồi Message. Vẫn tôn trọng Continue On Fail của n8n. / 启用后：若 envelope Success !== true 或 Result.Success === false 则抛异常。错误信息优先 Result.Message，其次 Message。仍遵循 n8n 的 Continue On Fail。',
+	},
+};
+
 const EXTRA_NODE_VIEW = {
 	rmWebAutoWorkflow: {
-		vi: {
-			branchOnSuccess: {
-				displayName: 'Phân nhánh khi thành công',
-				description:
-					'Khi bật: 2 output — Success / Failed. Success = envelope.Success === true và (nếu có) Result.Success !== false. Khi tắt: một output cho mọi item.',
-			},
-			branchOnSuccessInfo: {
-				displayName: 'Phân nhánh thành công',
-				description:
-					'Success: HTTP Success=true và (nếu Result có Success) Result.Success=true. Failed: Success=false, Result.Success=false (vd. timeout selector), hoặc Continue On Fail.',
-			},
-			throwOnSuccessFalse: {
-				displayName: 'Ném lỗi khi Success = false',
-				description:
-					'Khi bật: nếu envelope Success !== true hoặc Result.Success === false thì ném exception. Message ưu tiên Result.Message rồi Message. Vẫn tôn trọng Continue On Fail của n8n.',
-			},
-		},
-		zh: {
-			branchOnSuccess: {
-				displayName: '成功时分支',
-				description:
-					'启用时：2 个输出 — Success / Failed。Success = envelope.Success === true 且（若有）Result.Success !== false。关闭时：所有 item 走单一输出。',
-			},
-			branchOnSuccessInfo: {
-				displayName: '成功分支说明',
-				description:
-					'Success：HTTP Success=true，且（若 Result 含 Success）Result.Success=true。Failed：Success=false、Result.Success=false（如 selector 超时），或 Continue On Fail。',
-			},
-			throwOnSuccessFalse: {
-				displayName: 'Success 为 false 时抛错',
-				description:
-					'启用后：若 envelope Success !== true 或 Result.Success === false 则抛异常。错误信息优先 Result.Message，其次 Message。仍遵循 n8n 的 Continue On Fail。',
-			},
-		},
+		vi: WEB_AUTO_BILINGUAL_BRANCH,
+		zh: WEB_AUTO_BILINGUAL_BRANCH,
 	},
 };
 
