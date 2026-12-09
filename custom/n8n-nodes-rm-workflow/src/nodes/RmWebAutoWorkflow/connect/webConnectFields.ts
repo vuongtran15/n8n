@@ -5,7 +5,7 @@ import { getWebCommandShortcutProperties } from '../command/webCommandFields';
 /** Dùng cho mọi operation (kết nối HTTP + sessionId truyền qua input JSON). */
 const webSessionCommonFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 	{
-		displayName: 'Nguồn trường kết nối / 连接字段来源',
+		displayName: 'Connection Fields Source',
 		name: 'connectionFieldsSourceInfo',
 		type: 'notice',
 		default: '',
@@ -19,7 +19,7 @@ const webSessionCommonFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 
 const connectOnlyFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 	{
-		displayName: 'Loại trình duyệt / 浏览器类型',
+		displayName: 'Browser Type',
 		name: 'browserType',
 		type: 'options',
 		options: [
@@ -38,7 +38,7 @@ const connectOnlyFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 			'chromium/firefox/webkit = bundle Playwright. chrome/msedge = trình duyệt đã cài trên máy worker (channel). Xem WEB AUTOMATION API §1. / chromium/firefox/webkit = Playwright 捆绑包。chrome/msedge = worker 机器上已安装的浏览器（channel）。详见 WEB AUTOMATION API §1。',
 	},
 	{
-		displayName: 'Headless / 无头模式',
+		displayName: 'Headless',
 		name: 'headless',
 		type: 'boolean',
 		default: false,
@@ -46,7 +46,7 @@ const connectOnlyFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 			'true = browser chạy ẩn trên máy worker; false = hiện cửa sổ (cần RDP/màn hình máy server). / true = 在 worker 上无界面运行；false = 显示窗口（需要 RDP/服务器屏幕）。',
 	},
 	{
-		displayName: 'URL khởi đầu / 起始 URL',
+		displayName: 'Start URL',
 		name: 'startUrl',
 		type: 'string',
 		default: '',
@@ -54,7 +54,7 @@ const connectOnlyFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 		description: 'URL mở ngay sau khi launch browser (tùy chọn). / 启动浏览器后立即打开的 URL（可选）。',
 	},
 	{
-		displayName: 'Chiều rộng viewport / 视口宽度',
+		displayName: 'Viewport Width',
 		name: 'viewportWidth',
 		type: 'number',
 		typeOptions: { minValue: 0 },
@@ -64,7 +64,7 @@ const connectOnlyFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 			'Chiều rộng viewport (px). Mặc định 1920. Đặt 0 = không gửi (cần cả Width và Height > 0). / 视口宽度（px）。默认 1920。设为 0 = 不发送（需 Width 与 Height 均 > 0）。',
 	},
 	{
-		displayName: 'Chiều cao viewport / 视口高度',
+		displayName: 'Viewport Height',
 		name: 'viewportHeight',
 		type: 'number',
 		typeOptions: { minValue: 0 },
@@ -73,7 +73,7 @@ const connectOnlyFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 		description: 'Chiều cao viewport (px). Mặc định 1080. Đặt 0 = không gửi. / 视口高度（px）。默认 1080。设为 0 = 不发送。',
 	},
 	{
-		displayName: 'Slow Mo (Ms) / 慢动作（毫秒）',
+		displayName: 'Slow Mo (Ms)',
 		name: 'slowMo',
 		type: 'number',
 		typeOptions: { minValue: 0 },
@@ -82,14 +82,14 @@ const connectOnlyFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 		description: 'Làm chậm mỗi thao tác Playwright (ms) — hữu ích khi debug. / 减慢每个 Playwright 操作（毫秒）— 便于调试。',
 	},
 	{
-		displayName: 'User Agent / User-Agent',
+		displayName: 'User Agent',
 		name: 'userAgent',
 		type: 'string',
 		default: '',
 		description: 'User-Agent tùy chỉnh (tùy chọn). / 自定义 User-Agent（可选）。',
 	},
 	{
-		displayName: 'Timeout mặc định (Ms) / 默认超时（毫秒）',
+		displayName: 'Default Timeout (Ms)',
 		name: 'defaultTimeoutMs',
 		type: 'number',
 		typeOptions: { minValue: 0 },
@@ -99,7 +99,7 @@ const connectOnlyFields: Array<Omit<INodeProperties, 'displayOptions'>> = [
 			'Timeout mặc định cho selector/navigation (ms) áp dụng cho session này. / 本会话的 selector/导航默认超时（毫秒）。',
 	},
 	{
-		displayName: 'Timeout nhàn rỗi (phút) / 空闲超时（分钟）',
+		displayName: 'Idle Timeout (Minutes)',
 		name: 'idleTimeoutMinutes',
 		type: 'string',
 		default: '',
@@ -130,7 +130,7 @@ export function getWebSessionPropertiesForWorkflow(): INodeProperties[] {
 			displayOptions: showConnect,
 		})) as INodeProperties[]),
 		{
-			displayName: 'Lý do / 原因',
+			displayName: 'Reason',
 			name: 'killAllReason',
 			type: 'string',
 			default: '',

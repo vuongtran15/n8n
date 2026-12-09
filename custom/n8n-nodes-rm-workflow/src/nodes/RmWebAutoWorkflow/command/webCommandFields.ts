@@ -92,7 +92,7 @@ const DOWNLOAD_FILE_NAME_OPS = operationsWithParamKind(
 export function getWebCommandShortcutProperties(): INodeProperties[] {
 	return [
 		{
-			displayName: 'Selector / 选择器',
+			displayName: 'Selector',
 			name: 'selector',
 			type: 'string',
 			default: '',
@@ -102,7 +102,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SELECTOR_OPS),
 		},
 		{
-			displayName: 'URL / URL',
+			displayName: 'URL',
 			name: 'url',
 			type: 'string',
 			default: '',
@@ -112,7 +112,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...URL_OPS),
 		},
 		{
-			displayName: 'Phương thức HTTP / HTTP 方法',
+			displayName: 'HTTP Method',
 			name: 'httpMethod',
 			type: 'options',
 			options: [
@@ -128,7 +128,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...FETCH_API_OPS),
 		},
 		{
-			displayName: 'Headers JSON / Headers JSON',
+			displayName: 'Headers JSON',
 			name: 'headersJson',
 			type: 'string',
 			default: '',
@@ -138,7 +138,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...FETCH_API_OPS),
 		},
 		{
-			displayName: 'Request Body / 请求体',
+			displayName: 'Request Body',
 			name: 'requestBody',
 			type: 'string',
 			typeOptions: { rows: 4 },
@@ -149,7 +149,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...FETCH_API_OPS),
 		},
 		{
-			displayName: 'Fail On HTTP Error / HTTP 错误时失败',
+			displayName: 'Fail On HTTP Error',
 			name: 'failOnHttpError',
 			type: 'boolean',
 			default: false,
@@ -158,7 +158,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...FETCH_API_OPS),
 		},
 		{
-			displayName: 'Tên file / 文件名',
+			displayName: 'File Name',
 			name: 'downloadFileName',
 			type: 'string',
 			default: '',
@@ -168,7 +168,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...DOWNLOAD_FILE_NAME_OPS),
 		},
 		{
-			displayName: 'Fail On HTTP Error / HTTP 错误时失败',
+			displayName: 'Fail On HTTP Error',
 			name: 'downloadFailOnHttpError',
 			type: 'boolean',
 			default: true,
@@ -177,7 +177,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...DOWNLOAD_ACTIVE_OPS),
 		},
 		{
-			displayName: 'Require PDF Signature / 校验 PDF 签名',
+			displayName: 'Require PDF Signature',
 			name: 'requirePdfSignature',
 			type: 'boolean',
 			default: true,
@@ -186,7 +186,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...DOWNLOAD_ACTIVE_OPS),
 		},
 		{
-			displayName: 'Value / 值',
+			displayName: 'Value',
 			name: 'textValue',
 			type: 'string',
 			default: '',
@@ -195,7 +195,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SELECTOR_VALUE_OPS, ...SELECTOR_SELECT_OPS),
 		},
 		{
-			displayName: 'Text / 文本',
+			displayName: 'Text',
 			name: 'typeText',
 			type: 'string',
 			default: '',
@@ -203,7 +203,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SELECTOR_TEXT_OPS),
 		},
 		{
-			displayName: 'Key / 键',
+			displayName: 'Key',
 			name: 'pressKey',
 			type: 'string',
 			default: 'Enter',
@@ -212,7 +212,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SELECTOR_KEY_OPS),
 		},
 		{
-			displayName: 'Attribute Name / 属性名',
+			displayName: 'Attribute Name',
 			name: 'attributeName',
 			type: 'string',
 			default: '',
@@ -221,7 +221,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SELECTOR_ATTR_OPS),
 		},
 		{
-			displayName: 'Force Click / 强制点击',
+			displayName: 'Force Click',
 			name: 'forceClick',
 			type: 'boolean',
 			default: false,
@@ -230,7 +230,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...FORCE_OPS),
 		},
 		{
-			displayName: 'Query Type / 查询类型',
+			displayName: 'Query Type',
 			name: 'queryType',
 			type: 'options',
 			options: [
@@ -245,7 +245,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...QUERY_OPS),
 		},
 		{
-			displayName: 'Query Value / 查询值',
+			displayName: 'Query Value',
 			name: 'queryValue',
 			type: 'string',
 			default: '',
@@ -255,7 +255,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...QUERY_OPS),
 		},
 		{
-			displayName: 'Value Kind / 值类型',
+			displayName: 'Value Kind',
 			name: 'valueKind',
 			type: 'string',
 			default: 'innerText',
@@ -265,7 +265,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...operationsWithParamKind('queryElements')),
 		},
 		{
-			displayName: 'Outer HTML / 外部 HTML',
+			displayName: 'Outer HTML',
 			name: 'outerHtml',
 			type: 'boolean',
 			default: false,
@@ -274,7 +274,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...operationsWithParamKind('queryHtml')),
 		},
 		{
-			displayName: 'File Path / 文件路径',
+			displayName: 'File Path',
 			name: 'filePath',
 			type: 'string',
 			default: '',
@@ -284,7 +284,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...FILE_PATH_OPS, ...operationsWithParamKind('setInputFiles')),
 		},
 		{
-			displayName: 'Encoding Name / 编码名称',
+			displayName: 'Encoding Name',
 			name: 'encodingName',
 			type: 'string',
 			default: 'utf-8',
@@ -293,7 +293,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...operationsWithParamKind('filePathEncoding')),
 		},
 		{
-			displayName: 'Wait State / 等待状态',
+			displayName: 'Wait State',
 			name: 'waitState',
 			type: 'options',
 			options: [
@@ -308,7 +308,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...WAIT_SELECTOR_OPS),
 		},
 		{
-			displayName: 'Load State / 加载状态',
+			displayName: 'Load State',
 			name: 'loadState',
 			type: 'options',
 			options: [
@@ -323,7 +323,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...WAIT_LOAD_OPS),
 		},
 		{
-			displayName: 'Wait (Ms) / 等待（毫秒）',
+			displayName: 'Wait (Ms)',
 			name: 'waitMs',
 			type: 'number',
 			typeOptions: { minValue: 0 },
@@ -333,7 +333,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...WAIT_TIMEOUT_OPS),
 		},
 		{
-			displayName: 'Timeout (Ms) / 超时（毫秒）',
+			displayName: 'Timeout (Ms)',
 			name: 'timeoutMs',
 			type: 'number',
 			typeOptions: { minValue: 0 },
@@ -344,7 +344,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...TIMEOUT_ONLY_OPS, ...WAIT_SELECTOR_OPS, ...WAIT_LOAD_OPS),
 		},
 		{
-			displayName: 'Dùng Frame Selector / 使用 Frame Selector',
+			displayName: 'Use Frame Selector',
 			name: 'useFrameSelector',
 			type: 'boolean',
 			default: false,
@@ -353,7 +353,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...FRAME_SELECTOR_OPS),
 		},
 		{
-			displayName: 'Frame Selector / Frame Selector',
+			displayName: 'Frame Selector',
 			name: 'frameSelector',
 			type: 'string',
 			default: '',
@@ -368,7 +368,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			},
 		},
 		{
-			displayName: 'Type Delay (Ms) / 输入延迟（毫秒）',
+			displayName: 'Type Delay (Ms)',
 			name: 'delayMs',
 			type: 'number',
 			typeOptions: { minValue: 0 },
@@ -377,7 +377,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SELECTOR_TEXT_OPS),
 		},
 		{
-			displayName: 'Full Page / 整页',
+			displayName: 'Full Page',
 			name: 'fullPage',
 			type: 'boolean',
 			default: false,
@@ -386,7 +386,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SCREENSHOT_OPS),
 		},
 		{
-			displayName: 'Script / 脚本',
+			displayName: 'Script',
 			name: 'script',
 			type: 'string',
 			typeOptions: { rows: 4 },
@@ -397,7 +397,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SCRIPT_EVAL_OPS),
 		},
 		{
-			displayName: 'Arg JSON / 参数 JSON',
+			displayName: 'Arg JSON',
 			name: 'argJson',
 			type: 'string',
 			default: '',
@@ -407,7 +407,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SCRIPT_EVAL_OPS, ...SCRIPT_FILE_OPS, ...SCRIPT_RUN_OPS),
 		},
 		{
-			displayName: 'Code / 代码',
+			displayName: 'Code',
 			name: 'scriptCode',
 			type: 'string',
 			typeOptions: { rows: 6 },
@@ -417,7 +417,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...SCRIPT_RUN_OPS),
 		},
 		{
-			displayName: 'Page Index / 页索引',
+			displayName: 'Page Index',
 			name: 'pageIndex',
 			type: 'number',
 			typeOptions: { minValue: 0 },
@@ -426,7 +426,7 @@ export function getWebCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: op(...PAGE_INDEX_OPS),
 		},
 		{
-			displayName: 'Keep Page Index / 保留页索引',
+			displayName: 'Keep Page Index',
 			name: 'keepPageIndex',
 			type: 'number',
 			typeOptions: { minValue: 0 },

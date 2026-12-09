@@ -5,283 +5,283 @@
 	},
 	"nodeView": {
 		"operation": {
-			"displayName": "Thao tác / 操作",
+			"displayName": "Operation",
 			"options": {
 				"connect": {
-					"displayName": "Kết nối / 连接",
+					"displayName": "Connect",
 					"description": "POST /web-auto/connect — mở browser Playwright với sessionId (GUID). / POST /web-auto/connect — 用 sessionId (GUID) 打开 Playwright 浏览器。",
-					"action": "Kết nối trình duyệt / 连接浏览器"
+					"action": "Connect browser"
 				},
 				"disconnect": {
-					"displayName": "Ngắt kết nối / 断开连接",
+					"displayName": "Disconnect",
 					"description": "POST /web-auto/disconnect — đóng browser và giải phóng session. / POST /web-auto/disconnect — 关闭浏览器并释放会话。",
-					"action": "Ngắt kết nối session / 断开会话"
+					"action": "Disconnect session"
 				},
 				"sessionCheck": {
-					"displayName": "Kiểm tra session / 检查会话",
+					"displayName": "Session Check",
 					"description": "POST /web-auto/session/check — kiểm tra session còn active. / POST /web-auto/session/check — 检查会话是否仍活跃。",
-					"action": "Kiểm tra session / 检查会话"
+					"action": "Check session"
 				},
 				"killAllSessions": {
-					"displayName": "Kill tất cả session / 终止所有会话",
+					"displayName": "Kill All Sessions",
 					"description": "POST /web-auto/session/kill-all — đóng hết browser web (headless + có UI). Không cần sessionId. / POST /web-auto/session/kill-all — 关闭全部 Web 浏览器（headless + 有 UI）。无需 sessionId。",
-					"action": "Kill tất cả session web / 终止所有 Web 会话"
+					"action": "Kill all web sessions"
 				},
 				"navigate": {
-					"displayName": "Điều hướng / 导航",
+					"displayName": "Navigate",
 					"description": "Mở URL đích trong tab đang active. Tham số: url (bắt buộc), timeoutMs (tùy chọn). Trả WebAccessResponse. / 在当前活动标签页打开目标 URL。参数：url（必填）、timeoutMs（可选）。返回 WebAccessResponse。",
-					"action": "Điều hướng / 导航"
+					"action": "Navigate"
 				},
 				"goBack": {
-					"displayName": "Quay lại / 后退",
+					"displayName": "Go Back",
 					"description": "Quay lại trang trước trong lịch sử trình duyệt. Tham số timeoutMs tùy chọn. / 浏览器历史后退。timeoutMs 可选。",
-					"action": "Quay lại / 后退"
+					"action": "Go Back"
 				},
 				"goForward": {
-					"displayName": "Tiến tới / 前进",
+					"displayName": "Go Forward",
 					"description": "Tiến tới trang sau trong lịch sử trình duyệt. Tham số timeoutMs tùy chọn. / 浏览器历史前进。timeoutMs 可选。",
-					"action": "Tiến tới / 前进"
+					"action": "Go Forward"
 				},
 				"reload": {
-					"displayName": "Tải lại / 刷新",
+					"displayName": "Reload",
 					"description": "Tải lại trang hiện tại. Tham số timeoutMs tùy chọn. / 刷新当前页。timeoutMs 可选。",
-					"action": "Tải lại / 刷新"
+					"action": "Reload"
 				},
 				"click": {
-					"displayName": "Click / 点击",
+					"displayName": "Click",
 					"description": "Click element theo Playwright selector (CSS, text=..., xpath=...). Có thể bật force để click kể cả bị che. / 按 Playwright 选择器点击元素（CSS、text=...、xpath=...）。可开启 force 以点击被遮挡元素。",
-					"action": "Click / 点击"
+					"action": "Click"
 				},
 				"doubleClick": {
-					"displayName": "Double click / 双击",
+					"displayName": "Double Click",
 					"description": "Double-click element theo selector Playwright. / 按 Playwright 选择器双击元素。",
-					"action": "Double click / 双击"
+					"action": "Double Click"
 				},
 				"fill": {
-					"displayName": "Điền / 填充",
+					"displayName": "Fill",
 					"description": "Điền nhanh giá trị vào input/textarea (không gõ từng ký tự). / 快速填入 input/textarea（非整字输入）。",
-					"action": "Điền / 填充"
+					"action": "Fill"
 				},
 				"type": {
-					"displayName": "Gõ / 输入",
+					"displayName": "Type",
 					"description": "Gõ từng ký tự vào element. Có delayMs giữa các ký tự (debug). / 逐字输入到元素。可用 delayMs 控制间隔（调试）。",
-					"action": "Gõ / 输入"
+					"action": "Type"
 				},
 				"press": {
-					"displayName": "Nhấn phím / 按键",
+					"displayName": "Press Key",
 					"description": "Nhấn phím trên element (Enter, Tab, ArrowDown, …). / 在元素上按键（Enter、Tab、ArrowDown 等）。",
-					"action": "Nhấn phím / 按键"
+					"action": "Press Key"
 				},
 				"selectOption": {
-					"displayName": "Chọn option / 选择选项",
+					"displayName": "Select Option",
 					"description": "Chọn option trong thẻ <select> theo value hoặc label. / 按 value 或 label 选择 <select> 选项。",
-					"action": "Chọn option / 选择选项"
+					"action": "Select Option"
 				},
 				"check": {
-					"displayName": "Tick / 勾选",
+					"displayName": "Check",
 					"description": "Tick checkbox theo selector. / 按选择器勾选复选框。",
-					"action": "Tick / 勾选"
+					"action": "Check"
 				},
 				"uncheck": {
-					"displayName": "Bỏ tick / 取消勾选",
+					"displayName": "Uncheck",
 					"description": "Bỏ tick checkbox theo selector. / 按选择器取消勾选复选框。",
-					"action": "Bỏ tick / 取消勾选"
+					"action": "Uncheck"
 				},
 				"hover": {
-					"displayName": "Hover / 悬停",
+					"displayName": "Hover",
 					"description": "Di chuột (hover) lên element theo selector. / 按选择器悬停到元素。",
-					"action": "Hover / 悬停"
+					"action": "Hover"
 				},
 				"setInputFiles": {
-					"displayName": "Set Input Files / 设置上传文件",
+					"displayName": "Set Input Files",
 					"description": "Upload file qua input[type=file]. filePath là đường dẫn trên máy worker (RMIV.WF.CLIENT), không phải máy gọi API. / 通过 input[type=file] 上传文件。filePath 是 worker 机器路径，不是调用方机器路径。",
-					"action": "Set Input Files / 设置上传文件"
+					"action": "Set Input Files"
 				},
 				"getText": {
-					"displayName": "Get Text / 获取文本",
+					"displayName": "Get Text",
 					"description": "Lấy textContent của element. Kết quả trong Result.Value (string). / 获取元素 textContent。结果在 Result.Value（string）。",
-					"action": "Get Text / 获取文本"
+					"action": "Get Text"
 				},
 				"getInnerText": {
-					"displayName": "Get Inner Text / 获取 innerText",
+					"displayName": "Get Inner Text",
 					"description": "Lấy innerText của element (như hiển thị trên màn hình). Result.Value. / 获取元素 innerText（屏幕可见文本）。Result.Value。",
-					"action": "Get Inner Text / 获取 innerText"
+					"action": "Get Inner Text"
 				},
 				"getInputValue": {
-					"displayName": "Get Input Value / 获取输入值",
+					"displayName": "Get Input Value",
 					"description": "Lấy giá trị value của input/textarea. Result.Value. / 获取 input/textarea 的 value。Result.Value。",
-					"action": "Get Input Value / 获取输入值"
+					"action": "Get Input Value"
 				},
 				"getAttribute": {
-					"displayName": "Get Attribute / 获取属性",
+					"displayName": "Get Attribute",
 					"description": "Lấy thuộc tính HTML (href, value, data-*, …). Result.Value. / 获取 HTML 属性（href、value、data-* 等）。Result.Value。",
-					"action": "Get Attribute / 获取属性"
+					"action": "Get Attribute"
 				},
 				"getTitle": {
-					"displayName": "Get Title / 获取标题",
+					"displayName": "Get Title",
 					"description": "Lấy document.title của tab hiện tại. Không cần selector. / 获取当前标签页 document.title。无需 selector。",
-					"action": "Get Title / 获取标题"
+					"action": "Get Title"
 				},
 				"getUrl": {
-					"displayName": "Get URL / 获取 URL",
+					"displayName": "Get URL",
 					"description": "Lấy URL hiện tại của tab active. Result.Value. / 获取活动标签页当前 URL。Result.Value。",
-					"action": "Get URL / 获取 URL"
+					"action": "Get URL"
 				},
 				"getContent": {
-					"displayName": "Get Content / 获取页面内容",
+					"displayName": "Get Content",
 					"description": "Lấy toàn bộ HTML nội dung trang (page content). Result.Value. / 获取整页 HTML（page content）。Result.Value。",
-					"action": "Get Content / 获取页面内容"
+					"action": "Get Content"
 				},
 				"downloadFullHtml": {
-					"displayName": "Download Full HTML / 下载完整 HTML",
+					"displayName": "Download Full HTML",
 					"description": "Lưu HTML trang ra file trên máy worker. filePath bắt buộc; encodingName mặc định utf-8. / 将页面 HTML 保存到 worker 文件。filePath 必填；encodingName 默认 utf-8。",
-					"action": "Download Full HTML / 下载完整 HTML"
+					"action": "Download Full HTML"
 				},
 				"downloadActivePageToFile": {
-					"displayName": "Download Active Page To File / 下载活动页到文件",
+					"displayName": "Download Active Page To File",
 					"description": "GET URL tab active qua cookie/session browser, ghi bytes ra file trên worker (PDF inline, …). filePath = file hoặc thư mục (+ fileName). / 用浏览器 cookie/session GET 活动标签 URL，将字节写入 worker 文件（PDF 内联等）。filePath = 文件或目录（+ fileName）。",
-					"action": "Download Active Page To File / 下载活动页到文件"
+					"action": "Download Active Page To File"
 				},
 				"clickAndWaitForDownload": {
-					"displayName": "Click And Wait For Download / 点击并等待下载",
+					"displayName": "Click And Wait For Download",
 					"description": "Click nút/link tải file (attachment), chờ Playwright nhận download, lưu ra máy worker. filePath = file hoặc thư mục (+ fileName). / 点击下载链接/按钮，等待 Playwright 捕获下载并保存到 worker。filePath = 文件或目录（+ fileName）。",
-					"action": "Click And Wait For Download / 点击并等待下载"
+					"action": "Click And Wait For Download"
 				},
 				"waitForDownload": {
-					"displayName": "Wait For Download / 等待下载",
+					"displayName": "Wait For Download",
 					"description": "Chờ download sau khi đã Click / thao tác khác (không kèm click). Cùng filePath / fileName / timeoutMs. / 在已 Click/其他操作后等待下载（不附带点击）。参数同 filePath / fileName / timeoutMs。",
-					"action": "Wait For Download / 等待下载"
+					"action": "Wait For Download"
 				},
 				"findElements": {
-					"displayName": "Find Elements / 查找元素",
+					"displayName": "Find Elements",
 					"description": "Tìm nhiều element theo queryType (id/class/xpath/css/tag) + queryValue. Trả danh sách Values. / 按 queryType（id/class/xpath/css/tag）+ queryValue 查找多个元素。返回 Values 列表。",
-					"action": "Find Elements / 查找元素"
+					"action": "Find Elements"
 				},
 				"getHtml": {
-					"displayName": "Get HTML / 获取 HTML",
+					"displayName": "Get HTML",
 					"description": "Lấy inner/outer HTML của element khớp queryType + queryValue. outerHtml=true lấy outer HTML. / 获取匹配 queryType + queryValue 的元素 inner/outer HTML。outerHtml=true 取 outer HTML。",
-					"action": "Get HTML / 获取 HTML"
+					"action": "Get HTML"
 				},
 				"isVisible": {
-					"displayName": "Is Visible / 是否可见",
+					"displayName": "Is Visible",
 					"description": "Kiểm tra element có hiển thị không. Result.Value (bool). / 检查元素是否可见。Result.Value（bool）。",
-					"action": "Is Visible / 是否可见"
+					"action": "Is Visible"
 				},
 				"isChecked": {
-					"displayName": "Is Checked / 是否已选",
+					"displayName": "Is Checked",
 					"description": "Kiểm tra checkbox/radio có được chọn không. Result.Value (bool). / 检查复选框/单选是否已选。Result.Value（bool）。",
-					"action": "Is Checked / 是否已选"
+					"action": "Is Checked"
 				},
 				"isEnabled": {
-					"displayName": "Is Enabled / 是否启用",
+					"displayName": "Is Enabled",
 					"description": "Kiểm tra element có enabled không. Result.Value (bool). / 检查元素是否启用。Result.Value（bool）。",
-					"action": "Is Enabled / 是否启用"
+					"action": "Is Enabled"
 				},
 				"waitForSelector": {
-					"displayName": "Wait For Selector / 等待选择器",
+					"displayName": "Wait For Selector",
 					"description": "Chờ selector đạt state (visible, attached, hidden, detached). Mặc định state=visible. / 等待选择器达到状态（visible、attached、hidden、detached）。默认 state=visible。",
-					"action": "Wait For Selector / 等待选择器"
+					"action": "Wait For Selector"
 				},
 				"waitForLoadState": {
-					"displayName": "Wait For Load State / 等待加载状态",
+					"displayName": "Wait For Load State",
 					"description": "Chờ trạng thái tải trang: load, domcontentloaded, networkidle, …. / 等待页面加载状态：load、domcontentloaded、networkidle 等。",
-					"action": "Wait For Load State / 等待加载状态"
+					"action": "Wait For Load State"
 				},
 				"waitForTimeout": {
-					"displayName": "Wait For Timeout / 固定等待",
+					"displayName": "Wait For Timeout",
 					"description": "Chờ cố định milliseconds (sleep Playwright). / 固定等待若干毫秒（Playwright sleep）。",
-					"action": "Wait For Timeout / 固定等待"
+					"action": "Wait For Timeout"
 				},
 				"fetchApi": {
-					"displayName": "Fetch API / Fetch API",
+					"displayName": "Fetch API",
 					"description": "Gửi HTTP(S) qua cookie/session browser hiện tại (sau login). Trả Result.StatusCode, Body, HeadersJson. / 使用当前浏览器 cookie/session 发送 HTTP(S)（登录后）。返回 Result.StatusCode、Body、HeadersJson。",
-					"action": "Fetch API / Fetch API"
+					"action": "Fetch API"
 				},
 				"screenshot": {
-					"displayName": "Screenshot / 截图",
+					"displayName": "Screenshot",
 					"description": "Chụp màn hình tab hiện tại. fullPage=true chụp toàn trang. Result.ContentBase64 (PNG). / 截取当前标签页。fullPage=true 截整页。Result.ContentBase64（PNG）。",
-					"action": "Screenshot / 截图"
+					"action": "Screenshot"
 				},
 				"screenshotElement": {
-					"displayName": "Screenshot Element / 元素截图",
+					"displayName": "Screenshot Element",
 					"description": "Chụp ảnh một element theo selector. Result.ContentBase64. / 按选择器截取单个元素。Result.ContentBase64。",
-					"action": "Screenshot Element / 元素截图"
+					"action": "Screenshot Element"
 				},
 				"evaluate": {
-					"displayName": "Evaluate / 执行 JavaScript",
+					"displayName": "Evaluate",
 					"description": "Chạy hàm JavaScript trên trang (Playwright Evaluate). script là hàm JS; argJson là JSON đối số. / 在页面上运行 JavaScript（Playwright Evaluate）。script 为 JS 函数；argJson 为参数 JSON。",
-					"action": "Evaluate / 执行 JavaScript"
+					"action": "Evaluate"
 				},
 				"runJavaScript": {
-					"displayName": "Run JavaScript / 运行 JavaScript",
+					"displayName": "Run JavaScript",
 					"description": "Alias Evaluate — chạy script JS trên trang. Result.ResultJson. / Evaluate 别名 — 在页面运行 JS。Result.ResultJson。",
-					"action": "Run JavaScript / 运行 JavaScript"
+					"action": "Run JavaScript"
 				},
 				"runJavaScriptFile": {
-					"displayName": "Run JavaScript File / 运行 JS 文件",
+					"displayName": "Run JavaScript File",
 					"description": "Chạy file .js trên máy worker. filePath bắt buộc; argJson tùy chọn. / 在 worker 上运行 .js 文件。filePath 必填；argJson 可选。",
-					"action": "Run JavaScript File / 运行 JS 文件"
+					"action": "Run JavaScript File"
 				},
 				"runScript": {
-					"displayName": "Run Script / 运行控制台脚本",
+					"displayName": "Run Script",
 					"description": "Chạy mã kiểu DevTools Console. Biến __arg từ argJson. Result.ResultJson. / 运行类 DevTools Console 代码。变量 __arg 来自 argJson。Result.ResultJson。",
-					"action": "Run Script / 运行控制台脚本"
+					"action": "Run Script"
 				},
 				"clickAndWaitForNewPage": {
-					"displayName": "Click And Wait For New Page / 点击并等待新标签页",
+					"displayName": "Click And Wait For New Page",
 					"description": "Click trên tab active và chờ tab/cửa sổ mới (window.open, target=_blank). Tab mới → active. Result.Value JSON. / 在活动标签点击并等待新标签/窗口（window.open、target=_blank）。新标签变为活动。Result.Value JSON。",
-					"action": "Click And Wait For New Page / 点击并等待新标签页"
+					"action": "Click And Wait For New Page"
 				},
 				"waitForNewPage": {
-					"displayName": "Wait For New Page / 等待新标签页",
+					"displayName": "Wait For New Page",
 					"description": "Chờ tab mới xuất hiện (đã Click trước đó, không kèm click). Tab mới → active. Result.Value JSON. / 等待新标签出现（先前已 Click，不附带点击）。新标签变为活动。Result.Value JSON。",
-					"action": "Wait For New Page / 等待新标签页"
+					"action": "Wait For New Page"
 				},
 				"newPage": {
-					"displayName": "New Page / 新建标签页",
+					"displayName": "New Page",
 					"description": "Mở tab mới; url tùy chọn. Tab mới trở thành active. / 打开新标签；url 可选。新标签变为活动。",
-					"action": "New Page / 新建标签页"
+					"action": "New Page"
 				},
 				"closePage": {
-					"displayName": "Close Page / 关闭标签页",
+					"displayName": "Close Page",
 					"description": "Đóng tab theo chỉ số pageIndex (0-based). / 按 pageIndex（从 0 开始）关闭标签页。",
-					"action": "Close Page / 关闭标签页"
+					"action": "Close Page"
 				},
 				"closeAllPagesExcept": {
-					"displayName": "Close All Pages Except / 关闭其余标签页",
+					"displayName": "Close All Pages Except",
 					"description": "Đóng tất cả tab trừ tab giữ lại (mặc định keepPageIndex=0). Tab giữ → active. Result.Value JSON. / 关闭除保留标签外的全部标签（默认 keepPageIndex=0）。保留标签变为活动。Result.Value JSON。",
-					"action": "Close All Pages Except / 关闭其余标签页"
+					"action": "Close All Pages Except"
 				},
 				"switchPage": {
-					"displayName": "Switch Page / 切换标签页",
+					"displayName": "Switch Page",
 					"description": "Chuyển sang tab theo pageIndex (0-based). / 按 pageIndex（从 0 开始）切换标签页。",
-					"action": "Switch Page / 切换标签页"
+					"action": "Switch Page"
 				},
 				"listPages": {
-					"displayName": "List Pages / 列出标签页",
+					"displayName": "List Pages",
 					"description": "Liệt kê tất cả tab: index, url, active. Result.ResultJson. / 列出全部标签：index、url、active。Result.ResultJson。",
-					"action": "List Pages / 列出标签页"
+					"action": "List Pages"
 				}
 			}
 		},
 		"branchOnSuccess": {
-			"displayName": "Phân nhánh khi thành công / 成功时分支",
+			"displayName": "Branch on Success",
 			"description": "Khi bật: 2 output — Success / Failed. Success = envelope.Success === true và (nếu có) Result.Success !== false. Khi tắt: một output cho mọi item. / 启用时：2 个输出 — Success / Failed。Success = envelope.Success === true 且（若有）Result.Success !== false。关闭时：所有 item 走单一输出。"
 		},
 		"branchOnSuccessInfo": {
-			"displayName": "Phân nhánh thành công / 成功分支说明",
+			"displayName": "Success Branching",
 			"description": "Success: HTTP Success=true và (nếu Result có Success) Result.Success=true. Failed: Success=false, Result.Success=false (vd. timeout selector), hoặc Continue On Fail. / Success：HTTP Success=true，且（若 Result 含 Success）Result.Success=true。Failed：Success=false、Result.Success=false（如 selector 超时），或 Continue On Fail。"
 		},
 		"throwOnSuccessFalse": {
-			"displayName": "Ném lỗi khi Success = false / Success 为 false 时抛错",
+			"displayName": "Throw on Success False",
 			"description": "Khi bật: nếu envelope Success !== true hoặc Result.Success === false thì ném exception. Message ưu tiên Result.Message rồi Message. Vẫn tôn trọng Continue On Fail của n8n. / 启用后：若 envelope Success !== true 或 Result.Success === false 则抛异常。错误信息优先 Result.Message，其次 Message。仍遵循 n8n 的 Continue On Fail。"
 		},
 		"connectionFieldsSourceInfo": {
-			"displayName": "Nguồn trường kết nối / 连接字段来源",
+			"displayName": "Connection Fields Source",
 			"description": "Bắt buộc từ JSON input item: baseUrl, apiKey. sessionId bắt buộc cho mọi operation trừ Kill All Sessions. Tùy chọn: requestTimeoutSeconds (giây, mặc định 600 = 10 phút), logUrl. / 必填：来自输入项 JSON 的 baseUrl、apiKey。除 Kill All Sessions 外，所有操作都需要 sessionId。可选：requestTimeoutSeconds（秒，默认 600 = 10 分钟）、logUrl。"
 		},
 		"browserType": {
-			"displayName": "Loại trình duyệt / 浏览器类型",
+			"displayName": "Browser Type",
 			"description": "chromium/firefox/webkit = bundle Playwright. chrome/msedge = trình duyệt đã cài trên máy worker (channel). Xem WEB AUTOMATION API §1. / chromium/firefox/webkit = Playwright 捆绑包。chrome/msedge = worker 机器上已安装的浏览器（channel）。详见 WEB AUTOMATION API §1。",
 			"options": {
 				"chromium": {
@@ -314,60 +314,60 @@
 			}
 		},
 		"headless": {
-			"displayName": "Headless / 无头模式",
+			"displayName": "Headless",
 			"description": "true = browser chạy ẩn trên máy worker; false = hiện cửa sổ (cần RDP/màn hình máy server). / true = 在 worker 上无界面运行；false = 显示窗口（需要 RDP/服务器屏幕）。"
 		},
 		"startUrl": {
-			"displayName": "URL khởi đầu / 起始 URL",
+			"displayName": "Start URL",
 			"description": "URL mở ngay sau khi launch browser (tùy chọn). / 启动浏览器后立即打开的 URL（可选）。",
 			"placeholder": "https://example.com/login"
 		},
 		"viewportWidth": {
-			"displayName": "Chiều rộng viewport / 视口宽度",
+			"displayName": "Viewport Width",
 			"description": "Chiều rộng viewport (px). Mặc định 1920. Đặt 0 = không gửi (cần cả Width và Height > 0). / 视口宽度（px）。默认 1920。设为 0 = 不发送（需 Width 与 Height 均 > 0）。",
 			"placeholder": "1920"
 		},
 		"viewportHeight": {
-			"displayName": "Chiều cao viewport / 视口高度",
+			"displayName": "Viewport Height",
 			"description": "Chiều cao viewport (px). Mặc định 1080. Đặt 0 = không gửi. / 视口高度（px）。默认 1080。设为 0 = 不发送。",
 			"placeholder": "1080"
 		},
 		"slowMo": {
-			"displayName": "Slow Mo (Ms) / 慢动作（毫秒）",
+			"displayName": "Slow Mo (Ms)",
 			"description": "Làm chậm mỗi thao tác Playwright (ms) — hữu ích khi debug. / 减慢每个 Playwright 操作（毫秒）— 便于调试。",
 			"placeholder": "0 = không gửi"
 		},
 		"userAgent": {
-			"displayName": "User Agent / User-Agent",
+			"displayName": "User Agent",
 			"description": "User-Agent tùy chỉnh (tùy chọn). / 自定义 User-Agent（可选）。"
 		},
 		"defaultTimeoutMs": {
-			"displayName": "Timeout mặc định (Ms) / 默认超时（毫秒）",
+			"displayName": "Default Timeout (Ms)",
 			"description": "Timeout mặc định cho selector/navigation (ms) áp dụng cho session này. / 本会话的 selector/导航默认超时（毫秒）。",
 			"placeholder": "0 = không gửi (Playwright default)"
 		},
 		"idleTimeoutMinutes": {
-			"displayName": "Timeout nhàn rỗi (phút) / 空闲超时（分钟）",
+			"displayName": "Idle Timeout (Minutes)",
 			"description": "Phút không có request thì tự đóng browser. Để trống = server dùng mặc định (5 phút). / 无请求多少分钟后自动关闭浏览器。留空 = 服务器默认（5 分钟）。",
 			"placeholder": "Để trống = server mặc định 5 phút"
 		},
 		"killAllReason": {
-			"displayName": "Lý do / 原因",
+			"displayName": "Reason",
 			"description": "Ghi chú tùy chọn gửi trong body (reason) khi đóng hết session web. / 关闭全部 Web 会话时可选写入 body 的备注（reason）。",
 			"placeholder": "cleanup"
 		},
 		"selector": {
-			"displayName": "Selector / 选择器",
+			"displayName": "Selector",
 			"description": "Playwright selector: CSS (#id, .class), text=..., xpath=..., v.v. Dùng cho Click, Fill, Wait, …. / Playwright 选择器：CSS（#id、.class）、text=...、xpath=... 等。用于 Click、Fill、Wait 等。",
 			"placeholder": "#username, text=Đăng nhập, xpath=//button"
 		},
 		"url": {
-			"displayName": "URL / URL",
+			"displayName": "URL",
 			"description": "URL đích (Navigate, Fetch API) hoặc URL mở tab mới (New Page). / 目标 URL（Navigate、Fetch API）或新标签 URL（New Page）。",
 			"placeholder": "https://example.com/path"
 		},
 		"httpMethod": {
-			"displayName": "Phương thức HTTP / HTTP 方法",
+			"displayName": "HTTP Method",
 			"description": "Phương thức HTTP (Fetch API). Mặc định GET. / HTTP 方法（Fetch API）。默认 GET。",
 			"options": {
 				"GET": {
@@ -391,56 +391,56 @@
 			}
 		},
 		"headersJson": {
-			"displayName": "Headers JSON / Headers JSON",
+			"displayName": "Headers JSON",
 			"description": "JSON object header HTTP (Fetch API). Ví dụ Content-Type cho POST JSON. / HTTP 头 JSON 对象（Fetch API）。例如 POST JSON 的 Content-Type。",
 			"placeholder": "{'{'}\"Content-Type\":\"application/json\"{'}'}"
 		},
 		"requestBody": {
-			"displayName": "Request Body / 请求体",
+			"displayName": "Request Body",
 			"description": "Body request (JSON/text). Bỏ qua với GET/HEAD (Fetch API). / 请求体（JSON/text）。GET/HEAD 可忽略（Fetch API）。",
 			"placeholder": "{'{'}\"keyword\":\"RMIV\",\"page\":1{'}'}"
 		},
 		"failOnHttpError": {
-			"displayName": "Fail On HTTP Error / HTTP 错误时失败",
+			"displayName": "Fail On HTTP Error",
 			"description": "true = lỗi khi HTTP status không phải 2xx/3xx (Fetch API). / true = HTTP 状态非 2xx/3xx 时失败（Fetch API）。"
 		},
 		"downloadFileName": {
-			"displayName": "Tên file / 文件名",
+			"displayName": "File Name",
 			"description": "Tên file khi File Path là thư mục. Để trống = tên từ browser / Content-Disposition / download.pdf. / File Path 为目录时的文件名。留空 = 浏览器建议名 / Content-Disposition / download.pdf。",
 			"placeholder": "PO-4500715007.pdf"
 		},
 		"downloadFailOnHttpError": {
-			"displayName": "Fail On HTTP Error / HTTP 错误时失败",
+			"displayName": "Fail On HTTP Error",
 			"description": "true = lỗi khi HTTP status không phải 2xx/3xx (Download Active Page To File). Mặc định true. / true = HTTP 状态非 2xx/3xx 时失败（Download Active Page To File）。默认 true。"
 		},
 		"requirePdfSignature": {
-			"displayName": "Require PDF Signature / 校验 PDF 签名",
+			"displayName": "Require PDF Signature",
 			"description": "true = kiểm tra header %PDF trước khi lưu (tránh lưu nhầm HTML). false = lưu mọi bytes (Download Active Page To File). / true = 保存前检查 %PDF 头（避免误存 HTML）。false = 保存任意字节（Download Active Page To File）。"
 		},
 		"textValue": {
-			"displayName": "Value / 值",
+			"displayName": "Value",
 			"description": "Giá trị điền vào input/textarea (Fill) hoặc option value/label (Select Option). / 填入 input/textarea（Fill）或 option value/label（Select Option）的值。"
 		},
 		"typeText": {
-			"displayName": "Text / 文本",
+			"displayName": "Text",
 			"description": "Chuỗi gõ từng ký tự (Type). / 逐字输入的字符串（Type）。"
 		},
 		"pressKey": {
-			"displayName": "Key / 键",
+			"displayName": "Key",
 			"description": "Tên phím Playwright (Press). / Playwright 按键名（Press）。",
 			"placeholder": "Enter, Tab, ArrowDown"
 		},
 		"attributeName": {
-			"displayName": "Attribute Name / 属性名",
+			"displayName": "Attribute Name",
 			"description": "Tên thuộc tính HTML cần đọc (Get Attribute). / 要读取的 HTML 属性名（Get Attribute）。",
 			"placeholder": "href, value, data-id"
 		},
 		"forceClick": {
-			"displayName": "Force Click / 强制点击",
+			"displayName": "Force Click",
 			"description": "Click kể cả khi element bị che (overlay). Mặc định false. / 即使元素被遮挡也点击。默认 false。"
 		},
 		"queryType": {
-			"displayName": "Query Type / 查询类型",
+			"displayName": "Query Type",
 			"description": "Kiểu truy vấn element: id, class, xpath, css, tag. / 元素查询类型：id、class、xpath、css、tag。",
 			"options": {
 				"id": {
@@ -461,30 +461,30 @@
 			}
 		},
 		"queryValue": {
-			"displayName": "Query Value / 查询值",
+			"displayName": "Query Value",
 			"description": "Giá trị truy vấn tương ứng queryType (Find Elements, Get HTML). / 对应 queryType 的查询值（Find Elements、Get HTML）。",
 			"placeholder": "div.item > a, main-content, //table"
 		},
 		"valueKind": {
-			"displayName": "Value Kind / 值类型",
+			"displayName": "Value Kind",
 			"description": "Thuộc tính lấy từ mỗi element tìm được (Find Elements). Mặc định innerText. / 从每个匹配元素读取的属性（Find Elements）。默认 innerText。",
 			"placeholder": "innerText, href, value"
 		},
 		"outerHtml": {
-			"displayName": "Outer HTML / 外部 HTML",
+			"displayName": "Outer HTML",
 			"description": "true = outer HTML; false = inner HTML (Get HTML). / true = outer HTML；false = inner HTML（Get HTML）。"
 		},
 		"filePath": {
-			"displayName": "File Path / 文件路径",
+			"displayName": "File Path",
 			"description": "Đường dẫn trên máy worker (không phải máy gọi API). Download: file đích hoặc thư mục (kèm File Name). / worker 机器路径（不是调用方）。下载：目标文件或目录（配合 File Name）。",
 			"placeholder": "D:\\temp\\po.pdf hoặc E:\\History\\NEXUS\\DATA\\"
 		},
 		"encodingName": {
-			"displayName": "Encoding Name / 编码名称",
+			"displayName": "Encoding Name",
 			"description": "Mã hóa khi lưu HTML (Download Full HTML). Mặc định utf-8. / 保存 HTML 时的编码（Download Full HTML）。默认 utf-8。"
 		},
 		"waitState": {
-			"displayName": "Wait State / 等待状态",
+			"displayName": "Wait State",
 			"description": "Trạng thái chờ selector (Wait For Selector). Mặc định visible. / 等待选择器的状态（Wait For Selector）。默认 visible。",
 			"options": {
 				"visible": {
@@ -502,7 +502,7 @@
 			}
 		},
 		"loadState": {
-			"displayName": "Load State / 加载状态",
+			"displayName": "Load State",
 			"description": "Trạng thái tải trang (Wait For Load State). Mặc định load. / 页面加载状态（Wait For Load State）。默认 load。",
 			"options": {
 				"load": {
@@ -520,51 +520,51 @@
 			}
 		},
 		"waitMs": {
-			"displayName": "Wait (Ms) / 等待（毫秒）",
+			"displayName": "Wait (Ms)",
 			"description": "Thời gian chờ cố định (Wait For Timeout), đơn vị millisecond. / 固定等待时间（Wait For Timeout），单位毫秒。"
 		},
 		"timeoutMs": {
-			"displayName": "Timeout (Ms) / 超时（毫秒）",
+			"displayName": "Timeout (Ms)",
 			"description": "Timeout thao tác/navigation (ms). Để 0 hoặc trống = không gửi, server dùng defaultTimeoutMs lúc connect. / 操作/导航超时（ms）。0 或空 = 不发送，服务器使用 connect 时的 defaultTimeoutMs。",
 			"placeholder": "0 = dùng Default Timeout lúc Connect"
 		},
 		"useFrameSelector": {
-			"displayName": "Dùng Frame Selector / 使用 Frame Selector",
+			"displayName": "Use Frame Selector",
 			"description": "Bật khi element nằm trong iframe. Tắt = page chính (không gửi frameSelector). / 目标在 iframe 内时开启。关闭 = 主页面（不发送 frameSelector）。"
 		},
 		"frameSelector": {
-			"displayName": "Frame Selector / Frame Selector",
+			"displayName": "Frame Selector",
 			"description": "Selector iframe chứa element (CSS, XPath, iframe >> nth=N, nested bằng >>). / 包含目标元素的 iframe 选择器（CSS、XPath、iframe >> nth=N、嵌套用 >>）。",
 			"placeholder": "iframe#content, iframe >> nth=1, //*[{'@'}id=\"x\"]/iframe"
 		},
 		"delayMs": {
-			"displayName": "Type Delay (Ms) / 输入延迟（毫秒）",
+			"displayName": "Type Delay (Ms)",
 			"description": "Độ trễ giữa các ký tự khi Type (ms). 0 = không trễ. / Type 时字符间隔（ms）。0 = 无延迟。"
 		},
 		"fullPage": {
-			"displayName": "Full Page / 整页",
+			"displayName": "Full Page",
 			"description": "true = chụp toàn bộ trang cuộn; false = chỉ viewport (Screenshot). / true = 截取可滚动整页；false = 仅视口（Screenshot）。"
 		},
 		"script": {
-			"displayName": "Script / 脚本",
+			"displayName": "Script",
 			"description": "Hàm JavaScript chạy trên trang (Evaluate / Run JavaScript). / 在页面运行的 JavaScript 函数（Evaluate / Run JavaScript）。",
 			"placeholder": "() => document.title"
 		},
 		"argJson": {
-			"displayName": "Arg JSON / 参数 JSON",
+			"displayName": "Arg JSON",
 			"description": "JSON đối số truyền vào script (Evaluate, Run JS File, Run Script). / 传入脚本的参数 JSON（Evaluate、Run JS File、Run Script）。",
 			"placeholder": "null hoặc {'{'}\"key\":\"value\"{'}'}"
 		},
 		"scriptCode": {
-			"displayName": "Code / 代码",
+			"displayName": "Code",
 			"description": "Mã kiểu DevTools Console (Run Script). Biến __arg từ argJson. / 类 DevTools Console 代码（Run Script）。变量 __arg 来自 argJson。"
 		},
 		"pageIndex": {
-			"displayName": "Page Index / 页索引",
+			"displayName": "Page Index",
 			"description": "Chỉ số tab 0-based (Close Page, Switch Page). / 标签页索引（从 0 开始，Close Page、Switch Page）。"
 		},
 		"keepPageIndex": {
-			"displayName": "Keep Page Index / 保留页索引",
+			"displayName": "Keep Page Index",
 			"description": "Chỉ số tab giữ lại khi Close All Pages Except (0-based). Mặc định 0 = tab gốc. / Close All Pages Except 时保留的标签索引（从 0 开始）。默认 0 = 原始标签。"
 		}
 	}
