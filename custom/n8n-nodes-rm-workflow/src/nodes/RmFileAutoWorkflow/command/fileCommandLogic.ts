@@ -343,6 +343,49 @@ export async function executeFunctionListItem(
 	);
 }
 
+/** Số file trong Result FindFiles (Count hoặc Files.length). */
+function findFilesFoundCount(result: unknown): number {
+	if (result === null || typeof result !== 'object' || Array.isArray(result)) return 0;
+	const r = result as { Count?: unknown; Files?: unknown };
+	if (typeof r.Count === 'number' && Number.isFinite(r.Count)) {
+		return Math.max(0, Math.trunc(r.Count));
+	}
+	if (Array.isArray(r.Files)) return r.Files.length;
+	return 0;
+}
+
+/**
+ * Find Files: gắn FoundAtLeastOne; nếu requireAtLeastOne và 0 file → Success=false
+ * để Branch on Success đi Failed (không cần IF).
+ */
+function applyFindFilesBranchHints(
+	item: INodeExecutionData,
+	requireAtLeastOne: boolean,
+): INodeExecutionData {
+	const count = findFilesFoundCount(item.json?.Result);
+	const foundAtLeastOne = count > 0;
+	item.json.FoundAtLeastOne = foundAtLeastOne;
+
+	if (!requireAtLeastOne || foundAtLeastOne) return item;
+	if (item.json?.Success !== true) return item;
+
+	item.json.Success = false;
+	const emptyMsg = 'No files found (Require At Least One File)';
+	const prev = typeof item.json.Message === 'string' ? item.json.Message.trim() : '';
+	item.json.Message = prev && prev.toLowerCase() !== 'ok' ? `${prev}; ${emptyMsg}` : emptyMsg;
+
+	const result = item.json.Result;
+	if (result !== null && typeof result === 'object' && !Array.isArray(result)) {
+		(result as { Success?: boolean; Message?: string }).Success = false;
+		const inner = result as { Message?: string };
+		if (!inner.Message || !String(inner.Message).trim()) {
+			inner.Message = emptyMsg;
+		}
+	}
+
+	return item;
+}
+
 export async function executeCommandShortcutItem(
 	ctx: IExecuteFunctions,
 	itemIndex: number,
@@ -368,7 +411,7 @@ export async function executeCommandShortcutItem(
 	};
 
 	const url = `${conn.baseUrl}/file-auto/command`;
-	return fileAutoPost(
+	const item = await fileAutoPost(
 		ctx,
 		url,
 		conn.apiKey,
@@ -378,4 +421,16 @@ export async function executeCommandShortcutItem(
 		`File ${fn}`,
 		connectionPassThrough(conn),
 	);
+
+	if (operation === 'findFiles') {
+		const requireAtLeastOne = preferBool(
+			conn.useInputJsonFields,
+			conn.itemJson,
+			'requireAtLeastOne',
+			ctx.getNodeParameter('requireAtLeastOne', itemIndex, false) as boolean,
+		);
+		return applyFindFilesBranchHints(item, requireAtLeastOne);
+	}
+
+	return item;
 }

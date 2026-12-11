@@ -72,7 +72,7 @@ export const FILE_COMMAND_DEFINITIONS: FileCommandDefinition[] = [
 		function: 'FindFiles',
 		displayName: 'Find Files',
 		description:
-			'Tìm/lọc file (đệ quy): nameEquals / nameContains / searchPattern / extension + maxDepth, maxResults. Result.Files[] metadata.',
+			'Tìm/lọc file (đệ quy): nameEquals / nameContains / searchPattern / extension + maxDepth, maxResults. Option Require At Least One File → 0 file = Failed (branch). Result.Files[] + FoundAtLeastOne.',
 		action: 'Find files',
 		params: 'findFiles',
 		group: 'list',

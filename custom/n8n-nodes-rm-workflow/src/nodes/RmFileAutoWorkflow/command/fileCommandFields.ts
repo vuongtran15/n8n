@@ -197,6 +197,15 @@ export function getFileCommandShortcutProperties(): INodeProperties[] {
 			displayOptions: showFor('findFiles'),
 		},
 		{
+			displayName: 'Require At Least One File',
+			name: 'requireAtLeastOne',
+			type: 'boolean',
+			default: false,
+			description:
+				'Bật: không tìm thấy file nào → Success=false (đi nhánh Failed khi Branch on Success). Tắt: 0 file vẫn Success. Output luôn có FoundAtLeastOne.',
+			displayOptions: showFor('findFiles'),
+		},
+		{
 			displayName: 'URL',
 			name: 'downloadUrl',
 			type: 'string',

@@ -512,6 +512,8 @@ Chỉ theo đuôi, toàn cây:
 
 `Result`: `FileSearchResponse` — `Count`, `Files[]` mỗi phần tử có `FullPath`, `RelativePath`, `FileName`, `Extension`, `Length`, `LastWriteTimeUtc`.
 
+**Node RM FILE AUTO:** option **Require At Least One File** (mặc định tắt). Bật + `Count=0` → node đặt `Success=false` và `FoundAtLeastOne=false` để **Branch on Success** đi nhánh Failed (không cần IF). Tắt: 0 file vẫn `Success=true`; output vẫn có `FoundAtLeastOne`.
+
 ---
 
 ## 10) ExportPathForApi
