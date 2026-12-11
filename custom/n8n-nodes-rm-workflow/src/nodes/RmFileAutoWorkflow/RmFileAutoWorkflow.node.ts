@@ -20,6 +20,7 @@ import { executeConnectItem } from './connect/fileConnectLogic';
 import {
 	buildFileExecuteOutput,
 	getFileSuccessBranchProperties,
+	shouldBranchFileOutputs,
 	FILE_SUCCESS_BRANCH_OUTPUTS,
 } from './shared/fileSuccessBranch';
 
@@ -97,6 +98,16 @@ export class RmFileAutoWorkflow implements INodeType {
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const branchOnSuccess = this.getNodeParameter('branchOnSuccess', 0) as boolean;
+		const operation0 = this.getNodeParameter('operation', 0) as string;
+		const requireAtLeastOne =
+			operation0 === 'findFiles'
+				? (this.getNodeParameter('requireAtLeastOne', 0, false) as boolean)
+				: false;
+		const branchOutputs = shouldBranchFileOutputs(
+			branchOnSuccess,
+			operation0,
+			requireAtLeastOne,
+		);
 		const returnData: INodeExecutionData[] = [];
 
 		for (let i = 0; i < items.length; i++) {
@@ -117,6 +128,6 @@ export class RmFileAutoWorkflow implements INodeType {
 			}
 		}
 
-		return buildFileExecuteOutput(returnData, branchOnSuccess);
+		return buildFileExecuteOutput(returnData, branchOutputs);
 	}
 }

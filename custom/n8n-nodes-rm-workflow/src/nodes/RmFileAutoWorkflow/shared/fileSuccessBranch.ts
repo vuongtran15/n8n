@@ -1,6 +1,7 @@
 import type { INodeExecutionData, INodeProperties } from 'n8n-workflow';
 
-export const FILE_SUCCESS_BRANCH_OUTPUTS = `={{!!$parameter.branchOnSuccess ? ['main', 'main'] : ['main']}}`;
+/** 2 output khi Branch on Success, hoặc Find Files + Require At Least One File. */
+export const FILE_SUCCESS_BRANCH_OUTPUTS = `={{!!($parameter.branchOnSuccess || ($parameter.operation === 'findFiles' && $parameter.requireAtLeastOne)) ? ['main', 'main'] : ['main']}}`;
 
 export function getFileSuccessBranchProperties(): INodeProperties[] {
 	return [
@@ -10,7 +11,7 @@ export function getFileSuccessBranchProperties(): INodeProperties[] {
 			type: 'boolean',
 			default: false,
 			description:
-				'Khi bật: 2 output — Success / Failed. File/Excel nên kiểm tra cả Success envelope và Result.Success khi có.',
+				'Khi bật: 2 output — Success / Failed. Find Files + Require At Least One File cũng tự có 2 nhánh (có file / không có file) dù tắt option này.',
 		},
 		{
 			displayName: 'Success Branching',
@@ -29,6 +30,16 @@ export function getFileSuccessBranchProperties(): INodeProperties[] {
 				'Success: HTTP Success=true và (nếu Result có Success) Result.Success=true. Failed: còn lại hoặc Continue On Fail.',
 		},
 	];
+}
+
+/** Có tách 2 output Success / Failed không. */
+export function shouldBranchFileOutputs(
+	branchOnSuccess: boolean,
+	operation: string,
+	requireAtLeastOne: boolean,
+): boolean {
+	if (branchOnSuccess) return true;
+	return operation === 'findFiles' && requireAtLeastOne;
 }
 
 export function isFileResponseSuccess(item: INodeExecutionData): boolean {

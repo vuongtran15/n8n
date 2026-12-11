@@ -512,7 +512,7 @@ Chỉ theo đuôi, toàn cây:
 
 `Result`: `FileSearchResponse` — `Count`, `Files[]` mỗi phần tử có `FullPath`, `RelativePath`, `FileName`, `Extension`, `Length`, `LastWriteTimeUtc`.
 
-**Node RM FILE AUTO:** option **Require At Least One File** (mặc định tắt). Bật + `Count=0` → node đặt `Success=false` và `FoundAtLeastOne=false` để **Branch on Success** đi nhánh Failed (không cần IF). Tắt: 0 file vẫn `Success=true`; output vẫn có `FoundAtLeastOne`.
+**Node RM FILE AUTO:** option **Require At Least One File** (mặc định tắt). Bật → node hiện **2 nhánh Success / Failed** (có file / không có file); `Count=0` → `Success=false`, `FoundAtLeastOne=false`. Không cần bật Branch on Success riêng. Tắt: 1 output, 0 file vẫn `Success=true`; vẫn có `FoundAtLeastOne`.
 
 ---
 

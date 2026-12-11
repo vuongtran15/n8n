@@ -202,7 +202,7 @@ export function getFileCommandShortcutProperties(): INodeProperties[] {
 			type: 'boolean',
 			default: false,
 			description:
-				'Bật: không tìm thấy file nào → Success=false (đi nhánh Failed khi Branch on Success). Tắt: 0 file vẫn Success. Output luôn có FoundAtLeastOne.',
+				'Bật: hiện 2 nhánh Success / Failed. Có ≥1 file → Success; 0 file → Failed (Success=false). Không cần Branch on Success riêng. Tắt: 1 output, 0 file vẫn Success. Output luôn có FoundAtLeastOne.',
 			displayOptions: showFor('findFiles'),
 		},
 		{
