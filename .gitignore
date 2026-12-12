@@ -101,3 +101,6 @@ stryker.log
 # Generated migration indexes (scripts/generate-migration-index.mjs)
 packages/@n8n/db/src/migrations/sqlite/index.ts
 packages/@n8n/db/src/migrations/postgresdb/index.ts
+
+# Local kito-n8n deploy config (keep on machine; do not publish)
+docker/kito-n8n/
