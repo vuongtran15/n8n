@@ -113,7 +113,11 @@ echo   pm2 status
 echo   pm2 logs
 echo   stop-n8n-pm2.bat
 echo.
-echo UI: https://ros.reginamiracle.com:%PORT%/
+REM In URL tu .env (N8N_EDITOR_BASE_URL) — khong hardcode host (rosai/localhost)
+set "UI_URL="
+for /f "usebackq tokens=1* delims==" %%A in (`findstr /B /I "N8N_EDITOR_BASE_URL=" "%BIN%\.env" 2^>nul`) do set "UI_URL=%%B"
+if not defined UI_URL set "UI_URL=http://localhost:%PORT%/"
+echo UI: %UI_URL%
 echo Custom: N8N_CUSTOM_EXTENSIONS + NODES_INCLUDE trong packages\cli\bin\.env
 echo.
 echo Cua so se tu dong sau 5s ^(PM2 van chay nen^)...

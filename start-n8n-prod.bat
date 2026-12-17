@@ -69,7 +69,11 @@ echo.
 echo Done.
 echo   - Main window:    n8n-main
 echo   - Worker windows: n8n-worker-1, n8n-worker-2
-echo   - UI: https://ros.reginamiracle.com:%PORT%
+REM In URL tu .env — khong hardcode host
+set "UI_URL="
+for /f "usebackq tokens=1* delims==" %%A in (`findstr /B /I "N8N_EDITOR_BASE_URL=" "%BIN%\.env" 2^>nul`) do set "UI_URL=%%B"
+if not defined UI_URL set "UI_URL=http://localhost:%PORT%"
+echo   - UI: %UI_URL%
 echo.
 echo Dong cua so nay khong dung process. De stop: dong 3 cua so kia, hoac chay lai bat ^(auto kill^).
 echo.
