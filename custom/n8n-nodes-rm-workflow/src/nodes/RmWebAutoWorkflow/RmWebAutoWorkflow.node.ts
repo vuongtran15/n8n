@@ -49,45 +49,59 @@ export class RmWebAutoWorkflow implements INodeType {
 			alias: ['RMW', 'WEB', 'RMWEB', 'RM WEB AUTO', 'Playwright'],
 		},
 		properties: [
+			// Hidden resource unlocks n8n canvas auto-rename from operation `action`.
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'hidden',
+				noDataExpression: true,
+				options: [{ name: 'Web', value: 'web' }],
+				default: 'web',
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['web'],
+					},
+				},
 				options: [
 					{
 						name: 'Connect',
 						value: 'connect',
 						description:
 							'POST /web-auto/connect — mở browser Playwright với sessionId (GUID). / POST /web-auto/connect — 用 sessionId (GUID) 打开 Playwright 浏览器。',
-						action: 'Connect browser',
+						action: 'Connect',
 					},
 					{
 						name: 'Disconnect',
 						value: 'disconnect',
 						description:
 							'POST /web-auto/disconnect — đóng browser và giải phóng session. / POST /web-auto/disconnect — 关闭浏览器并释放会话。',
-						action: 'Disconnect session',
+						action: 'Disconnect',
 					},
 					{
 						name: 'Session Check',
 						value: 'sessionCheck',
 						description:
 							'POST /web-auto/session/check — kiểm tra session còn active. / POST /web-auto/session/check — 检查会话是否仍活跃。',
-						action: 'Check session',
+						action: 'Session Check',
 					},
 					{
 						name: 'Kill All Sessions',
 						value: 'killAllSessions',
 						description:
 							'POST /web-auto/session/kill-all — đóng hết browser web (headless + có UI). Không cần sessionId. / POST /web-auto/session/kill-all — 关闭全部 Web 浏览器（headless + 有 UI）。无需 sessionId。',
-						action: 'Kill all web sessions',
+						action: 'Kill All Sessions',
 					},
 					...WEB_COMMAND_DEFINITIONS.map((cmd) => ({
 						name: cmd.displayName,
 						value: cmd.operation,
 						description: cmd.description,
-						// One clean label — NDV search matches `name` + `action` (e.g. "wait" → all Wait *).
+						// Same label for Operation dropdown, Actions panel, search, and canvas rename.
 						action: cmd.displayName,
 					})),
 				],

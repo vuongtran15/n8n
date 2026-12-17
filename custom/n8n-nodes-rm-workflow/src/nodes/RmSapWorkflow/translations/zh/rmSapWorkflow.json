@@ -632,7 +632,7 @@
 			"displayName": "单元格值"
 		},
 		"pageIndex": {
-			"displayName": "页索引"
+			"displayName": "Page Index / 页索引"
 		},
 		"pageSize": {
 			"displayName": "页大小",
@@ -704,7 +704,7 @@
 			"description": "Loại tin nhắn webhook WeCom: text, markdown, markdown_v2 hoặc image.",
 			"options": {
 				"text": {
-					"displayName": "文本"
+					"displayName": "Text / 文本"
 				},
 				"markdown": {
 					"displayName": "Markdown"

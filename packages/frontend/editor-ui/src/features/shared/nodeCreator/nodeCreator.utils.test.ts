@@ -1183,6 +1183,31 @@ describe('NodeCreator - utils', () => {
 
 			expect(searchNodes('container', [node, command]).map((item) => item.key)).toEqual(['group']);
 		});
+
+		it('keeps every matching action from the same node type', () => {
+			const nodeType = 'CUSTOM.rmWebAutoWorkflow';
+			const waitActions = [
+				['waitForSelector', 'Wait For Selector'],
+				['waitForLoadState', 'Wait For Load State'],
+				['waitForTimeout', 'Wait For Timeout'],
+			].map(([actionKey, displayName]) => {
+				const action = mockActionCreateElement(undefined, {
+					name: nodeType,
+					displayName,
+					actionKey,
+					codex: { label: 'Actions', categories: ['Actions'], alias: [] },
+				});
+				action.key = nodeType;
+				return action;
+			});
+
+			const result = searchNodes('wait', waitActions);
+			expect(result.map((item) => item.properties.actionKey).sort()).toEqual([
+				'waitForLoadState',
+				'waitForSelector',
+				'waitForTimeout',
+			]);
+		});
 	});
 
 	describe('searchNodes - n8n Connect boost', () => {

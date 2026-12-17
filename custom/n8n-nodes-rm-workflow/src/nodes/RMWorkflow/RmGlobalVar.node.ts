@@ -134,35 +134,49 @@ export class RmGlobalVar implements INodeType {
 				description:
 					'Lưu biến trong Global Static Data của workflow. Chọn Kiểu = Tự tăng (hoặc Operation = Tự tăng) để đếm +Step mỗi lần chạy — không cần Code. Reset ghi lại Default Value.',
 			},
+			// Hidden resource unlocks n8n canvas auto-rename from operation `action`.
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'hidden',
+				noDataExpression: true,
+				options: [{ name: 'Variable', value: 'variable' }],
+				default: 'variable',
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['variable'],
+					},
+				},
 				options: [
 					{
 						name: 'Get',
 						value: 'get',
 						description: 'Đọc giá trị hiện tại',
-						action: 'Get global variable',
+						action: 'Get',
 					},
 					{
 						name: 'Set',
 						value: 'set',
 						description: 'Ghi giá trị mới (với kiểu Tự tăng: Set cũng sẽ +Step)',
-						action: 'Set global variable',
+						action: 'Set',
 					},
 					{
 						name: 'Tự tăng',
 						value: 'increment',
 						description: 'Tự tăng số (counter). Nếu chưa có thì lấy Default Value rồi cộng Step',
-						action: 'Increment global counter',
+						action: 'Tự tăng',
 					},
 					{
 						name: 'Reset',
 						value: 'reset',
 						description: 'Ghi lại Default Value vào biến',
-						action: 'Reset global variable',
+						action: 'Reset',
 					},
 				],
 				default: 'increment',

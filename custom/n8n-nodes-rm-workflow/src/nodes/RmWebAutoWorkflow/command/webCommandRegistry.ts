@@ -331,7 +331,7 @@ export const WEB_COMMAND_DEFINITIONS: WebCommandDefinition[] = [
 		function: 'WaitForTimeout',
 		displayName: 'Wait For Timeout',
 		description: 'Chờ cố định milliseconds (sleep Playwright). / 固定等待若干毫秒（Playwright sleep）。',
-		action: 'Wait fixed time',
+		action: 'Wait For Timeout',
 		params: 'waitTimeout',
 	},
 	{

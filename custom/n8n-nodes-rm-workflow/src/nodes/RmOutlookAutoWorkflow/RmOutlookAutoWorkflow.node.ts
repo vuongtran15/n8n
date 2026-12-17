@@ -49,50 +49,65 @@ export class RmOutlookAutoWorkflow implements INodeType {
 			alias: ['RMO', 'OUTLOOK', 'RMOUTLOOK', 'RM OUTLOOK AUTO', 'Mail'],
 		},
 		properties: [
+			// Hidden resource unlocks n8n canvas auto-rename from operation `action`.
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'hidden',
+				noDataExpression: true,
+				options: [{ name: 'Outlook', value: 'outlook' }],
+				default: 'outlook',
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['outlook'],
+					},
+				},
 				options: [
 					{
 						name: 'Connect',
 						value: 'connect',
 						description:
 							'POST /outlook-auto/connect — gắn / mở Outlook COM với sessionId (GUID)',
-						action: 'Connect Outlook',
+						action: 'Connect',
 					},
 					{
 						name: 'Disconnect',
 						value: 'disconnect',
 						description: 'POST /outlook-auto/disconnect — gỡ session API (không Quit Outlook nếu attach)',
-						action: 'Disconnect session',
+						action: 'Disconnect',
 					},
 					{
 						name: 'Session Check',
 						value: 'sessionCheck',
 						description: 'POST /outlook-auto/session/check — kiểm tra session còn active',
-						action: 'Check session',
+						action: 'Session Check',
 					},
 					{
 						name: 'Function List',
 						value: 'functionList',
 						description:
 							'GET /outlook-auto/function/list — liệt kê hàm runtime (không bắt buộc api-key)',
-						action: 'List Outlook functions',
+						action: 'Function List',
 					},
 					{
 						name: 'Kill All Sessions',
 						value: 'killAllSessions',
 						description:
 							'POST /outlook-auto/session/kill-all — đóng hết session Outlook API. Không cần sessionId.',
-						action: 'Kill all Outlook sessions',
+						action: 'Kill All Sessions',
 					},
 					...OUTLOOK_COMMAND_DEFINITIONS.map((cmd) => ({
 						name: cmd.displayName,
 						value: cmd.operation,
 						description: cmd.description,
-						action: cmd.action,
+						// Same label for Operation dropdown, Actions panel, search, and canvas rename.
+						action: cmd.displayName,
 					})),
 				],
 				default: 'connect',

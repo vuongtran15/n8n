@@ -53,68 +53,83 @@ export class RmSapWorkflow implements INodeType {
 			alias: ['RMS', 'SAP', 'RMSAP', 'RM SAP'],
 		},
 		properties: [
+			// Hidden resource unlocks n8n canvas auto-rename from operation `action`.
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'hidden',
+				noDataExpression: true,
+				options: [{ name: 'SAP', value: 'sap' }],
+				default: 'sap',
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['sap'],
+					},
+				},
 				options: [
 					{
 						name: 'Open and Connect',
 						value: 'openAndConnect',
 						description: 'POST /sap-auto/open-and-connect',
-						action: 'Open and connect',
+						action: 'Open and Connect',
 					},
 					{
 						name: 'Disconnect',
 						value: 'disconnect',
 						description: 'POST /sap-auto/disconnect — đóng một session theo sessionId',
-						action: 'Disconnect session',
+						action: 'Disconnect',
 					},
 					{
 						name: 'Session By Account',
 						value: 'sessionByAccount',
 						description:
 							'POST /sap-auto/session/by-account — liệt kê session SAP theo server/client/username',
-						action: 'Get sessions by account',
+						action: 'Session By Account',
 					},
 					{
 						name: 'Kill By Account',
 						value: 'killByAccount',
 						description:
 							'POST /sap-auto/session/kill-by-account — đóng hết session SAP của một tài khoản',
-						action: 'Kill SAP sessions by account',
+						action: 'Kill By Account',
 					},
 					{
 						name: 'Kill All Sessions',
 						value: 'killAllSapSessions',
 						description:
 							'POST /sap-auto/session/kill-all — đóng mọi session SAP trên host (không đóng web/file)',
-						action: 'Kill all SAP sessions',
+						action: 'Kill All Sessions',
 					},
 					{
 						name: 'Log',
 						value: 'logMessage',
 						description: 'POST to logUrl',
-						action: 'Send log',
+						action: 'Log',
 					},
 					{
 						name: 'ROS Wecom Send Message',
 						value: 'rosWecomSendMessage',
 						description: 'POST https://ros.reginamiracle.com:82/api/msg/text',
-						action: 'Send ROS Wecom message',
+						action: 'ROS Wecom Send Message',
 					},
 					{
 						name: 'Wecom Group Message',
 						value: 'wecomGroupMessage',
 						description: 'POST https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=',
-						action: 'Send Wecom group message',
+						action: 'Wecom Group Message',
 					},
 					...SAP_COMMAND_DEFINITIONS.map((cmd) => ({
 						name: cmd.displayName,
 						value: cmd.operation,
 						description: cmd.description,
-						action: cmd.action,
+						// Same label for Operation dropdown, Actions panel, search, and canvas rename.
+						action: cmd.displayName,
 					})),
 				],
 				default: 'openAndConnect',

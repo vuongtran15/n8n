@@ -247,6 +247,17 @@ function getAiGatewaySearchBoosts(
 	return boosts;
 }
 
+/**
+ * Actions from one node share `key` (the node type). Deduplicate by actionKey
+ * so searching "wait" keeps every Wait * action, not only the top-scoring one.
+ */
+function getSearchResultDedupeKey(item: INodeCreateElement): string {
+	if (item.type === 'action' && 'actionKey' in item.properties) {
+		return `${item.key}:${item.properties.actionKey}`;
+	}
+	return item.key;
+}
+
 export function searchNodes(
 	searchFilter: string,
 	items: INodeCreateElement[],
@@ -272,9 +283,10 @@ export function searchNodes(
 	];
 
 	for (const result of searchResults) {
-		const existingResult = searchResultsByKey.get(result.item.key);
+		const dedupeKey = getSearchResultDedupeKey(result.item);
+		const existingResult = searchResultsByKey.get(dedupeKey);
 		if (!existingResult || result.score > existingResult.score) {
-			searchResultsByKey.set(result.item.key, result);
+			searchResultsByKey.set(dedupeKey, result);
 		}
 	}
 

@@ -49,43 +49,58 @@ export class RmFileAutoWorkflow implements INodeType {
 			alias: ['RMF', 'FILE', 'RMFILE', 'RM FILE AUTO', 'Excel', 'EPPlus', 'xlsx'],
 		},
 		properties: [
+			// Hidden resource unlocks n8n canvas auto-rename from operation `action`.
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'hidden',
+				noDataExpression: true,
+				options: [{ name: 'File', value: 'file' }],
+				default: 'file',
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['file'],
+					},
+				},
 				options: [
 					{
 						name: 'Connect',
 						value: 'connect',
 						description:
 							'POST /file-auto/connect — mở session với rootDirectory sandbox trên worker',
-						action: 'Connect file session',
+						action: 'Connect',
 					},
 					{
 						name: 'Disconnect',
 						value: 'disconnect',
 						description: 'POST /file-auto/disconnect — đóng session file',
-						action: 'Disconnect file session',
+						action: 'Disconnect',
 					},
 					{
 						name: 'Session Check',
 						value: 'sessionCheck',
 						description: 'POST /file-auto/session/check — kiểm tra session còn active',
-						action: 'Check file session',
+						action: 'Session Check',
 					},
 					{
 						name: 'Function List',
 						value: 'functionList',
 						description:
 							'GET /file-auto/function/list — liệt kê hàm runtime (không bắt buộc api-key)',
-						action: 'List file functions',
+						action: 'Function List',
 					},
 					...FILE_COMMAND_DEFINITIONS.map((cmd) => ({
 						name: cmd.displayName,
 						value: cmd.operation,
 						description: cmd.description,
-						action: cmd.action,
+						// Same label for Operation dropdown, Actions panel, search, and canvas rename.
+						action: cmd.displayName,
 					})),
 				],
 				default: 'connect',

@@ -43,38 +43,52 @@ export class RmWecomWorkflow implements INodeType {
 			alias: ['RMW', 'WECOM', 'RMWECOM', 'RM WECOM', 'WeChat Work', '企业微信'],
 		},
 		properties: [
+			// Hidden resource unlocks n8n canvas auto-rename from operation `action`.
+			{
+				displayName: 'Resource',
+				name: 'resource',
+				type: 'hidden',
+				noDataExpression: true,
+				options: [{ name: 'WeCom', value: 'wecom' }],
+				default: 'wecom',
+			},
 			{
 				displayName: 'Operation',
 				name: 'operation',
 				type: 'options',
 				noDataExpression: true,
+				displayOptions: {
+					show: {
+						resource: ['wecom'],
+					},
+				},
 				options: [
 					{
 						name: 'Send Text',
 						value: 'sendText',
 						description: 'POST /api/n8n/wecom/send-text — gửi plain text (+ mention tùy chọn)',
-						action: 'Send WeCom text',
+						action: 'Send Text',
 					},
 					{
 						name: 'Send Markdown',
 						value: 'sendMarkdown',
 						description:
 							'POST /api/n8n/wecom/send-markdown — gửi markdown WeCom (mention bằng <@userid>)',
-						action: 'Send WeCom markdown',
+						action: 'Send Markdown',
 					},
 					{
 						name: 'Send Image',
 						value: 'sendImage',
 						description:
 							'POST /api/n8n/wecom/send-image — gửi ảnh JPG/PNG ≤ 2 MB (multipart, từ binary)',
-						action: 'Send WeCom image',
+						action: 'Send Image',
 					},
 					{
 						name: 'Send File',
 						value: 'sendFile',
 						description:
 							'POST /api/n8n/wecom/send-file — gửi file ≤ 20 MB (multipart, từ binary)',
-						action: 'Send WeCom file',
+						action: 'Send File',
 					},
 				],
 				default: 'sendText',
