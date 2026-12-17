@@ -1,14 +1,16 @@
 import type { LicenseState, Logger } from '@n8n/backend-common';
 import { EventService } from '@n8n/backend-services';
 import type { WorkflowEntity, WorkflowRepository } from '@n8n/db';
-import type {
-	NodeExecuteAfterContext,
-	NodeExecuteBeforeContext,
-	WorkflowExecuteAfterContext,
-	WorkflowExecuteBeforeContext,
+import {
+	PubSubMetadata,
+	type NodeExecuteAfterContext,
+	type NodeExecuteBeforeContext,
+	type WorkflowExecuteAfterContext,
+	type WorkflowExecuteBeforeContext,
 } from '@n8n/decorators';
+import { Container } from '@n8n/di';
 import { mock } from 'vitest-mock-extended';
-import { Workflow } from 'n8n-workflow';
+import { NodeConnectionTypes, Workflow } from 'n8n-workflow';
 import type { INodeTypes, IRun, IRunExecutionData, WorkflowExecuteMode } from 'n8n-workflow';
 
 import type { RelayEventMap } from '@/events/maps/relay.event-map';
@@ -1009,12 +1011,17 @@ describe('OtelLifecycleHandler', () => {
 
 		const node = { id: 'n1', name: 'Node1', type: 'test', typeVersion: 1 };
 
-		const makeStartCtx = (nodeName = 'Node1'): NodeExecuteBeforeContext =>
+		const makeStartCtx = (
+			nodeName = 'Node1',
+			source: NodeExecuteBeforeContext['taskData']['source'] = [],
+			connections: NodeExecuteBeforeContext['workflow']['connections'] = {},
+		): NodeExecuteBeforeContext =>
 			({
 				type: 'nodeExecuteBefore',
-				workflow: { id: 'wf-1', name: 'Test', nodes: [node], connections: {} },
+				workflow: { id: 'wf-1', name: 'Test', nodes: [node], connections },
 				nodeName,
 				executionId: 'exec-1',
+				taskData: { startTime: 0, executionIndex: 0, source },
 			}) as unknown as NodeExecuteBeforeContext;
 
 		const makeEndCtx = (
@@ -1102,6 +1109,47 @@ describe('OtelLifecycleHandler', () => {
 			handler.onNodeStart(makeStartCtx('MissingNode'));
 
 			expect(tracer.startNode).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			NodeConnectionTypes.AiTool,
+			NodeConnectionTypes.AiLanguageModel,
+			NodeConnectionTypes.AiMemory,
+			NodeConnectionTypes.AiOutputParser,
+			NodeConnectionTypes.AiEmbedding,
+		])('should pass the previous node as the caller when it is connected by %s', (type) => {
+			handler.onNodeStart(
+				makeStartCtx('Node1', [{ previousNode: 'AI Agent', previousNodeRun: 0 }], {
+					Node1: { [type]: [[{ node: 'AI Agent', type, index: 0 }]] },
+				}),
+			);
+
+			expect(tracer.startNode).toHaveBeenCalledWith(
+				expect.objectContaining({ callerNodeName: 'AI Agent' }),
+			);
+		});
+
+		it.each([
+			['empty', []],
+			['null', [null]],
+		])('should pass no caller when the task source is %s', (_, source) => {
+			handler.onNodeStart(makeStartCtx('Node1', source));
+
+			expect(tracer.startNode).toHaveBeenCalledWith(
+				expect.objectContaining({ callerNodeName: undefined }),
+			);
+		});
+
+		it('should pass no caller when the previous node is connected by main only', () => {
+			handler.onNodeStart(
+				makeStartCtx('Node1', [{ previousNode: 'Trigger', previousNodeRun: 0 }], {
+					Trigger: { main: [[{ node: 'Node1', type: 'main', index: 0 }]] },
+				}),
+			);
+
+			expect(tracer.startNode).toHaveBeenCalledWith(
+				expect.objectContaining({ callerNodeName: undefined }),
+			);
 		});
 
 		const chatModelTracing = {
@@ -1301,6 +1349,24 @@ describe('OtelLifecycleHandler', () => {
 			});
 		});
 
+		it('should mark the span of a node connected as a tool with the tool operation and the node name', () => {
+			const ctx = makeEndCtx();
+			ctx.workflow.connections = {
+				Node1: { ai_tool: [[{ node: 'AI Agent', type: 'ai_tool', index: 0 }]] },
+			};
+
+			handler.onNodeEnd(ctx);
+
+			expect(tracer.endNode).toHaveBeenCalledWith(
+				expect.objectContaining({
+					genAiAttributes: {
+						'gen_ai.operation.name': 'execute_tool',
+						'gen_ai.tool.name': 'Node1',
+					},
+				}),
+			);
+		});
+
 		it('should forward taskData.error to tracer.endNode', () => {
 			const error = new Error('node failure');
 			handler.onNodeEnd(
@@ -1396,6 +1462,7 @@ describe('productionExecutionsOnly filter', () => {
 			mode,
 			nodeName: 'Node1',
 			executionId: 'exec-1',
+			taskData: { startTime: 0, executionIndex: 0, source: [] },
 		}) as unknown as NodeExecuteBeforeContext;
 
 	const makeNodeEndCtx = (workflow: object, mode: WorkflowExecuteMode): NodeExecuteAfterContext =>
@@ -1534,13 +1601,25 @@ describe('onReloadOtelConfig', () => {
 		vi.clearAllMocks();
 	});
 
-	it('restarts the OTel tracer provider', async () => {
+	it('reloads the saved settings without shutting tracing down', async () => {
 		const handler = makeHandler();
-		otelService.restart.mockResolvedValue(undefined);
+		otelService.reloadSettings.mockResolvedValue(undefined);
 
 		await handler.onReloadOtelConfig();
 
-		expect(otelService.restart).toHaveBeenCalledTimes(1);
+		expect(otelService.reloadSettings).toHaveBeenCalledTimes(1);
+		expect(otelService.shutdown).not.toHaveBeenCalled();
+	});
+
+	it.each(['reload-otel-config', 'pubsub-reconnected'])('runs on %s', (eventName) => {
+		const handlers = Container.get(PubSubMetadata)
+			.getHandlers()
+			.filter(
+				({ eventName: name, eventHandlerClass }) =>
+					name === eventName && eventHandlerClass.name === 'OtelLifecycleHandler',
+			);
+
+		expect(handlers.map(({ methodName }) => methodName)).toEqual(['onReloadOtelConfig']);
 	});
 });
 

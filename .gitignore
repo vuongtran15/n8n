@@ -104,3 +104,5 @@ packages/@n8n/db/src/migrations/postgresdb/index.ts
 
 # Local kito-n8n deploy config (keep on machine; do not publish)
 docker/kito-n8n/
+# Files that local dev tools generate, such as `pnpm telemetry:sink`
+.output/

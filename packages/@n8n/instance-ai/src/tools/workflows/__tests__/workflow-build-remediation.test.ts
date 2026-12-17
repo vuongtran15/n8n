@@ -5,6 +5,27 @@ import { WorkflowSaveConflictError } from '../../../errors/workflow-save-conflic
 import { createSaveFailureRemediation } from '../workflow-build-remediation';
 
 describe('createSaveFailureRemediation', () => {
+	it('directs the builder to replace a node that policy blocked on save', () => {
+		const error = Object.assign(new Error('Workflow save failed'), {
+			isPolicyRefusal: true,
+			violations: [
+				{
+					kind: 'node-type-unavailable',
+					checkId: 'node-type-availability',
+					message: 'Node type "n8n-nodes-base.slack" is blocked by a project policy',
+				},
+			],
+		});
+
+		const remediation = createSaveFailureRemediation(error, false);
+		expect(remediation).toMatchObject({
+			category: 'code_fixable',
+			shouldEdit: true,
+			reason: 'node_type_unavailable',
+		});
+		expect(remediation.guidance).toContain('search_nodes');
+	});
+
 	it('returns workflow_modified_externally remediation for save conflicts', () => {
 		const remediation = createSaveFailureRemediation(new WorkflowSaveConflictError('wf-1'), true);
 
@@ -13,7 +34,8 @@ describe('createSaveFailureRemediation', () => {
 			shouldEdit: true,
 			reason: 'workflow_modified_externally',
 		});
-		expect(remediation.guidance).toContain('get-as-code');
+		expect(remediation.guidance).not.toContain('get-as-code');
+		expect(remediation.guidance).toContain('get_workflow_as_code');
 		expect(remediation.guidance).toContain('status "conflict"');
 	});
 
@@ -93,6 +115,6 @@ describe('createSaveFailureRemediation', () => {
 			reason: 'workflow_id_not_found',
 		});
 		expect(remediation.guidance).toContain('omit workflowId');
-		expect(remediation.guidance).toContain('workflow_builder_workflows()');
+		expect(remediation.guidance).toContain('list_workflows');
 	});
 });

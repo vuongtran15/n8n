@@ -10,10 +10,13 @@ import {
 	publishOutcome,
 	saveMovedNodes,
 	headerAuthCredential,
+	HTTP_REQUEST_NAME,
+	httpRequestWorkflow,
 	loadPostgresColumns,
 	POSTGRES_CREDENTIAL,
 	postgresCredential,
 	postgresWorkflow,
+	SLACK_CREDENTIAL,
 	violationsOf,
 } from './policy-helpers';
 import { expect, test } from '../../../fixtures/base';
@@ -177,6 +180,91 @@ test.describe(
 			});
 		});
 
+		test.describe('the HTTP Request credential type list', () => {
+			test('should list a blocked type last, disabled and explained, and keep it on a saved node', async ({
+				api,
+				n8n,
+			}) => {
+				const { id: projectId } = await api.projects.createProject();
+				// Saved before the block: the policy refuses a workflow that adds a blocked type.
+				const workflow = await api.workflows.createWorkflow(
+					httpRequestWorkflow(SLACK_CREDENTIAL.type),
+					projectId,
+				);
+				await policies.setInstancePolicy({
+					rules: [rule('deny', SLACK_CREDENTIAL.type)],
+					defaultAction: 'allow',
+				});
+
+				await n8n.start.fromExistingWorkflow(workflow.id);
+				await n8n.canvas.openNode(HTTP_REQUEST_NAME);
+
+				await expect(n8n.ndv.getParameterInputField('nodeCredentialType')).toHaveValue(
+					SLACK_CREDENTIAL.displayName,
+				);
+				await expect(n8n.ndv.getRestrictedCredentialTypeMarker('nodeCredentialType')).toBeVisible();
+
+				await n8n.ndv.openCredentialTypeList('nodeCredentialType');
+				await expect(n8n.ndv.getCredentialTypeOption('githubApi')).toBeVisible();
+				await n8n.page.keyboard.type('sl');
+				await expect(n8n.ndv.getCredentialTypeOption('githubApi')).toBeHidden();
+
+				const blocked = n8n.ndv.getCredentialTypeOption(SLACK_CREDENTIAL.type);
+				await expect(n8n.ndv.getCredentialTypeOptions().last()).toHaveAttribute(
+					'data-credential-name',
+					SLACK_CREDENTIAL.type,
+				);
+				await expect(blocked).toHaveClass(/is-disabled/);
+				await expect(blocked).toContainText('Restricted on this instance');
+
+				await blocked.hover();
+				await expect(n8n.ndv.getRestrictedTypePopover()).toContainText(
+					SLACK_CREDENTIAL.displayName,
+				);
+			});
+		});
+
+		test.describe('the new credential type picker', () => {
+			test('should hide a type blocked in the project until a search, then list it last, disabled and explained', async ({
+				api,
+				n8n,
+			}) => {
+				const { id: projectId } = await api.projects.createProject();
+				await policies.setProjectPolicy(projectId, {
+					rules: [rule('deny', SLACK_CREDENTIAL.type)],
+					defaultAction: 'allow',
+				});
+
+				await n8n.navigate.toCredentials(projectId);
+				await n8n.credentials.addResource.credential();
+				await n8n.credentials.openCredentialTypeList();
+
+				await expect(n8n.credentials.getHiddenCredentialTypesNotice()).toHaveText(
+					'1 restricted type is hidden. Search to find one.',
+				);
+				await expect(
+					n8n.credentials.getCredentialTypeOption(SLACK_CREDENTIAL.displayName),
+				).toHaveCount(0);
+
+				await n8n.credentials.searchCredentialTypes('slack');
+				await expect(n8n.credentials.getHiddenCredentialTypesNotice()).toBeHidden();
+
+				// Slack OAuth2 matches the search too and stays allowed, so it must come first.
+				const options = n8n.credentials.getCredentialTypeOptions();
+				await expect(options.first()).toContainText('Slack');
+				await expect(options.first()).not.toHaveClass(/is-disabled/);
+				const blocked = options.last();
+				await expect(blocked).toContainText(SLACK_CREDENTIAL.displayName);
+				await expect(blocked).toContainText('Restricted in this project');
+				await expect(blocked).toHaveClass(/is-disabled/);
+
+				await blocked.hover();
+				await expect(n8n.credentials.getRestrictedTypePopover()).toContainText(
+					SLACK_CREDENTIAL.displayName,
+				);
+			});
+		});
+
 		test.describe('a project that narrows the instance policy', () => {
 			let narrowedProjectId: string;
 			let otherProjectId: string;
@@ -269,6 +357,33 @@ test.describe(
 					postgresCredential(otherProjectId),
 				);
 				expect(refused.status()).toBe(403);
+			});
+
+			test('should list the type without a search in a project that allows it', async ({
+				api,
+				n8n,
+			}) => {
+				await policies.setInstancePolicy({
+					rules: [rule('delegate', POSTGRES_CREDENTIAL)],
+					defaultAction: 'allow',
+				});
+				const { id: optedInProjectId } = await api.projects.createProject();
+				const { id: otherProjectId } = await api.projects.createProject();
+				await policies.setProjectPolicy(optedInProjectId, {
+					rules: [rule('allow', POSTGRES_CREDENTIAL)],
+					defaultAction: 'allow',
+				});
+
+				await n8n.navigate.toCredentials(optedInProjectId);
+				await n8n.credentials.addResource.credential();
+				await n8n.credentials.openCredentialTypeList();
+				await expect(n8n.credentials.getCredentialTypeOption('Postgres')).toBeVisible();
+
+				await n8n.navigate.toCredentials(otherProjectId);
+				await n8n.credentials.addResource.credential();
+				await n8n.credentials.openCredentialTypeList();
+				await expect(n8n.credentials.getHiddenCredentialTypesNotice()).toBeVisible();
+				await expect(n8n.credentials.getCredentialTypeOption('Postgres')).toHaveCount(0);
 			});
 		});
 	},

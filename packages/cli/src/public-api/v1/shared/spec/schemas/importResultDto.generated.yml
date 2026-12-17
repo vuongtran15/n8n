@@ -7,18 +7,65 @@ properties:
         type: string
       sourceId:
         type: string
-      exportedAt:
-        type: string
-        format: date-time
     required:
       - sourceN8nVersion
       - sourceId
-      - exportedAt
+  skills:
+    type: array
+    items:
+      type: object
+      properties:
+        sourceSkillId:
+          type: string
+        localId:
+          type: string
+        name:
+          type: string
+        projectId:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+            - created
+            - updated
+            - unchanged
+            - skipped
+            - deleted
+        followingAgentCount:
+          type: integer
+          minimum: 0
+        snapshots:
+          $ref: skillSnapshotImportSummary.generated.yml
+      required:
+        - sourceSkillId
+        - localId
+        - name
+        - projectId
+        - status
+        - followingAgentCount
   agents:
     type: array
     items:
       type: object
       properties:
+        skillRefs:
+          type: array
+          items:
+            type: object
+            properties:
+              type:
+                type: string
+                enum:
+                  - skill
+              id:
+                type: string
+              versionId:
+                type: string
+                format: uuid
+            required:
+              - type
+              - id
         sourceAgentId:
           type: string
           description: Agent ID in the package.
@@ -50,7 +97,7 @@ properties:
                 - unchanged
                 - blocked
                 - failed
-              description: '`blocked` means the imported version could not be published and no version is active (for example because the Agent or workflow uses an empty or incomplete credential, or a node type this instance does not have). When a prior published version remains active, `state` is `unchanged` with `skippedPublishReason` instead. `failed` means publish or unpublish was attempted but did not succeed.'
+              description: '`blocked` means the imported version could not be published and no version is active (for example because the Agent or workflow uses an empty or incomplete credential, or a node type this instance does not have, or an Agent channel needs setup while publication is requested). When a prior published version remains active, `state` is `unchanged` with `skippedPublishReason` instead. `failed` means publish or unpublish was attempted but did not succeed.'
             error:
               type: string
               description: Present when `state` is `failed`. Explains why publish or unpublish could not be applied.
@@ -60,6 +107,7 @@ properties:
                 - stub-credential
                 - incomplete-credential
                 - missing-node-type
+                - channel-setup-required
               description: 'Present when `state` is `blocked`: the imported version could not be published and no version is active.'
             skippedPublishReason:
               type: string
@@ -67,10 +115,24 @@ properties:
                 - stub-credential
                 - incomplete-credential
                 - missing-node-type
+                - channel-setup-required
               description: 'Present when `state` is `unchanged` but the policy wanted to publish the imported version: a prior published version is still active (for example after an update with empty or incomplete credentials).'
           required:
             - state
           description: Publication outcome. A failed publication does not undo the definition import.
+        channels:
+          type: array
+          items:
+            oneOf:
+              - $ref: importedAgentReusedChannel.generated.yml
+              - $ref: importedAgentSetupRequiredChannel.generated.yml
+            discriminator:
+              propertyName: status
+              mapping:
+                reused: importedAgentReusedChannel.generated.yml
+                setup-required: importedAgentSetupRequiredChannel.generated.yml
+            type: object
+          description: Channel outcome for each external channel in the imported definition. A credential from the package never connects a channel. Empty for skipped Agents.
       required:
         - sourceAgentId
         - localId
@@ -79,9 +141,63 @@ properties:
         - activeVersionId
         - status
         - publishing
+        - channels
+  preferences:
+    type: array
+    items:
+      oneOf:
+        - $ref: importedProjectPreference.generated.yml
+        - $ref: importedInstanceOrUserPreference.generated.yml
+      discriminator:
+        propertyName: scope
+        mapping:
+          project: importedProjectPreference.generated.yml
+          instance: importedInstanceOrUserPreference.generated.yml
+          user: importedInstanceOrUserPreference.generated.yml
+      type: object
   counts:
     type: object
     properties:
+      preferences:
+        type: object
+        properties:
+          created:
+            type: number
+          updated:
+            type: number
+          removed:
+            type: number
+          skipped:
+            type: number
+        required:
+          - created
+          - updated
+          - removed
+          - skipped
+      skills:
+        type: object
+        properties:
+          created:
+            type: integer
+            minimum: 0
+          updated:
+            type: integer
+            minimum: 0
+          unchanged:
+            type: integer
+            minimum: 0
+          skipped:
+            type: integer
+            minimum: 0
+          deleted:
+            type: integer
+            minimum: 0
+        required:
+          - created
+          - updated
+          - unchanged
+          - skipped
+          - deleted
       agents:
         type: object
         properties:
@@ -136,7 +252,7 @@ properties:
                 - unchanged
                 - blocked
                 - failed
-              description: '`blocked` means the imported version could not be published and no version is active (for example because the Agent or workflow uses an empty or incomplete credential, or a node type this instance does not have). When a prior published version remains active, `state` is `unchanged` with `skippedPublishReason` instead. `failed` means publish or unpublish was attempted but did not succeed.'
+              description: '`blocked` means the imported version could not be published and no version is active (for example because the Agent or workflow uses an empty or incomplete credential, or a node type this instance does not have, or an Agent channel needs setup while publication is requested). When a prior published version remains active, `state` is `unchanged` with `skippedPublishReason` instead. `failed` means publish or unpublish was attempted but did not succeed.'
             error:
               type: string
               description: Present when `state` is `failed`. Explains why publish or unpublish could not be applied.
@@ -146,6 +262,7 @@ properties:
                 - stub-credential
                 - incomplete-credential
                 - missing-node-type
+                - channel-setup-required
               description: 'Present when `state` is `blocked`: the imported version could not be published and no version is active.'
             skippedPublishReason:
               type: string
@@ -153,6 +270,7 @@ properties:
                 - stub-credential
                 - incomplete-credential
                 - missing-node-type
+                - channel-setup-required
               description: 'Present when `state` is `unchanged` but the policy wanted to publish the imported version: a prior published version is still active (for example after an update with empty or incomplete credentials).'
           required:
             - state
@@ -275,7 +393,7 @@ properties:
             - created
             - updated
             - skipped
-          description: Import outcome for this package project. `skipped` means the project already existed and `projectConflictPolicy=merge` left its details untouched — its contents were still imported.
+          description: 'Import outcome for this package project. `skipped` means the project already existed and its details stay as they are: `projectConflictPolicy=merge` left them untouched, or the package changes none of them. Its contents were still imported.'
       required:
         - sourceProjectId
         - localId

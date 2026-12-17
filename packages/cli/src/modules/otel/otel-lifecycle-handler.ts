@@ -11,6 +11,7 @@ import type {
 	NodeExecuteAfterContext,
 } from '@n8n/decorators';
 import { Service } from '@n8n/di';
+import { getChildNodes } from 'n8n-workflow';
 import type { ICustomTelemetryTag, IWorkflowBase, WorkflowExecuteMode } from 'n8n-workflow';
 
 import type { RelayEventMap } from '@/events/maps/relay.event-map';
@@ -43,6 +44,14 @@ const getCustomTelemetryTags = (value: unknown): ICustomTelemetryTag[] | undefin
 	return Array.isArray(tag) ? tag.filter(isCustomTelemetryTag) : undefined;
 };
 
+function getCallerNodeName(ctx: NodeExecuteBeforeContext): string | undefined {
+	const previousNode = ctx.taskData.source[0]?.previousNode;
+	if (!previousNode) return undefined;
+
+	const connectedNodes = getChildNodes(ctx.workflow.connections, ctx.nodeName, 'ALL_NON_MAIN', 1);
+	return connectedNodes.includes(previousNode) ? previousNode : undefined;
+}
+
 @Service()
 export class OtelLifecycleHandler {
 	constructor(
@@ -65,8 +74,9 @@ export class OtelLifecycleHandler {
 	}
 
 	@OnPubSubEvent('reload-otel-config')
+	@OnPubSubEvent('pubsub-reconnected')
 	async onReloadOtelConfig(): Promise<void> {
-		await this.otelService.restart();
+		await this.otelService.reloadSettings();
 	}
 
 	private shouldTrace(ctx: { type: string; mode: WorkflowExecuteMode }): boolean {
@@ -218,6 +228,7 @@ export class OtelLifecycleHandler {
 		this.tracer.startNode({
 			executionId: ctx.executionId,
 			node,
+			callerNodeName: getCallerNodeName(ctx),
 			emitStartSpan: this.otelSettingsService.getSettings().emitNodeStartSpan,
 		});
 	}

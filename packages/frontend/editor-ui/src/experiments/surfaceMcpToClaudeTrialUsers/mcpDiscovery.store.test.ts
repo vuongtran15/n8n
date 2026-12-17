@@ -3,7 +3,10 @@ import { flushPromises } from '@vue/test-utils';
 import { createPinia, disposePinia, getActivePinia, setActivePinia } from 'pinia';
 import { TELEMETRY_EVENT } from '@n8n/telemetry';
 
-import { MCP_DISCOVERY_EXPERIMENT } from '@/app/constants/experiments';
+import {
+	MCP_DISCOVERY_EXPERIMENT,
+	PREFERENCES_EMPTY_STATE_EXPERIMENT,
+} from '@/app/constants/experiments';
 
 import { MCP_DISCOVERY_CONNECT_HINT_CALLOUT, useMcpDiscoveryStore } from './mcpDiscovery.store';
 
@@ -49,7 +52,7 @@ vi.mock('@n8n/stores/users.store', () => ({ useUsersStore: () => reactive(mocks.
 vi.mock('@n8n/composables/useTelemetry', () => ({ useTelemetry: () => ({ track: mocks.track }) }));
 vi.mock('@/app/stores/posthog.store', () => ({
 	usePostHog: () => ({
-		setMcpDiscoveryEligible: mocks.setEligible,
+		setExperimentEligible: mocks.setEligible,
 		getVariant: mocks.getVariant,
 	}),
 }));
@@ -101,7 +104,7 @@ describe('MCP discovery store', () => {
 			await store.refresh();
 			expect(store.isEnabled).toBe(true);
 			expect(store.isTreatment).toBe(variant === 'variant');
-			expect(mocks.setEligible).toHaveBeenCalledWith(true);
+			expect(mocks.setEligible).toHaveBeenCalledWith(MCP_DISCOVERY_EXPERIMENT.name, true);
 			expect(mocks.track).toHaveBeenCalledWith(
 				TELEMETRY_EVENT.MCP.DISCOVERY_EXPOSED,
 				expect.objectContaining({
@@ -113,6 +116,29 @@ describe('MCP discovery store', () => {
 			expect(mocks.track).toHaveBeenCalledTimes(1);
 		},
 	);
+
+	it('includes active concurrent experiments in DISCOVERY_EXPOSED', async () => {
+		mocks.getVariant.mockImplementation((name: string) => {
+			if (name === MCP_DISCOVERY_EXPERIMENT.name) return 'variant';
+			if (name === PREFERENCES_EMPTY_STATE_EXPERIMENT.name) return 'variant';
+			return undefined;
+		});
+		mocks.request.mockResolvedValue({
+			status: 'assigned',
+			eligibleAt: 123,
+		});
+		const store = useMcpDiscoveryStore();
+		await store.refresh();
+
+		expect(mocks.track).toHaveBeenCalledWith(
+			TELEMETRY_EVENT.MCP.DISCOVERY_EXPOSED,
+			expect.objectContaining({
+				concurrent_experiments: {
+					[PREFERENCES_EMPTY_STATE_EXPERIMENT.name]: 'variant',
+				},
+			}),
+		);
+	});
 
 	it('uses live flags after eligibility without another visit and records each exposed variant once', async () => {
 		mocks.flags.variant = undefined;
@@ -241,7 +267,7 @@ describe('MCP discovery store', () => {
 			expect(store.state.eligibleAt).toBe(eligibleAt);
 			expect(store.isEnabled).toBe(true);
 			expect(store.shouldShowEntryPoints).toBe(variant === 'variant');
-			expect(mocks.setEligible).toHaveBeenCalledWith(true);
+			expect(mocks.setEligible).toHaveBeenCalledWith(MCP_DISCOVERY_EXPERIMENT.name, true);
 		},
 	);
 

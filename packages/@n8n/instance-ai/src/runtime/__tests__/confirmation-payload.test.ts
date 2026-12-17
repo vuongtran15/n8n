@@ -1,10 +1,12 @@
 import {
 	instanceAiApprovalResumeSchema,
+	appBlueprintResumeSchema,
 	mcpConnectResumeSchema,
 	type InstanceAiConfirmRequest,
 	type InstanceAiConfirmRequestKind,
 } from '@n8n/api-types';
-import type { ZodType } from 'zod';
+import type { ZodType as Zod3Type } from 'zod/v3';
+import type { ZodType as Zod4Type } from 'zod';
 
 import { domainGatingResumeSchema } from '../../domain-access';
 import { credentialsResumeSchema } from '../../tools/credentials.tool';
@@ -57,7 +59,7 @@ describe('buildResumeData', () => {
 describe('confirmation payload → tool resume schema contract', () => {
 	/** Tools that declare the shared approval envelope, so any generic approval card
 	 *  (approve, deny, approve-with-comment, always-allow) can target them. */
-	const approvalEnvelopeSchemas: Array<[string, ZodType]> = [
+	const approvalEnvelopeSchemas: Array<[string, Zod3Type | Zod4Type]> = [
 		[
 			'shared approval envelope (workflow_builder_build_workflow, data_tables, workspace, executions)',
 			instanceAiApprovalResumeSchema,
@@ -66,10 +68,10 @@ describe('confirmation payload → tool resume schema contract', () => {
 
 	/** Cards rendered by a dedicated component, all of which offer a whole-card
 	 *  "do this later" that posts a bare denial. */
-	const wizardSchemas: Array<[string, ZodType]> = [
+	const wizardSchemas: Array<[string, Zod3Type | Zod4Type]> = [
 		['workflows (setup wizard)', workflowsResumeSchema],
 		['credentials', credentialsResumeSchema],
-		['workflow_builder_ask_user', askUserResumeSchema],
+		['ask_user', askUserResumeSchema],
 		['Browser Use MCP', gatewayConfirmationResumeSchema],
 		['domain gating', domainGatingResumeSchema],
 		['mcp-servers', mcpConnectResumeSchema],
@@ -78,7 +80,7 @@ describe('confirmation payload → tool resume schema contract', () => {
 	const rows: Array<{
 		label: string;
 		request: InstanceAiConfirmRequest;
-		targets: Array<[string, ZodType]>;
+		targets: Array<[string, Zod3Type | Zod4Type]>;
 	}> = [
 		{
 			label: 'approve with a comment and an always-allow grant',
@@ -105,7 +107,7 @@ describe('confirmation payload → tool resume schema contract', () => {
 					{ questionId: 'q3', selectedOptions: [], skipped: true },
 				],
 			},
-			targets: [['workflow_builder_ask_user', askUserResumeSchema]],
+			targets: [['ask_user', askUserResumeSchema]],
 		},
 		{
 			label: 'credential selection',
@@ -152,26 +154,44 @@ describe('confirmation payload → tool resume schema contract', () => {
 			targets: [['workflows (setup wizard)', workflowsResumeSchema]],
 		},
 		{
-			label: 'setup wizard test trigger',
-			request: {
-				kind: 'setupWorkflowTestTrigger',
-				testTriggerNode: 'Webhook',
-				nodeCredentials: { Webhook: { httpHeaderAuth: 'cred-3' } },
-				nodeParameters: { Webhook: { path: '/trigger' } },
-			},
-			targets: [['workflows (setup wizard)', workflowsResumeSchema]],
-		},
-		{
 			label: 'mcp server connection',
 			request: { kind: 'mcpConnect', approved: true, connectedSlugs: ['brave'] },
 			targets: [['mcp-servers', mcpConnectResumeSchema]],
+		},
+		{
+			label: 'app blueprint approval',
+			request: {
+				kind: 'appBlueprint',
+				approved: true,
+				blueprint: {
+					name: 'Planner',
+					namespace: 'planner',
+					description: 'Plan weekly tasks.',
+					theme: 'both',
+					bindings: [
+						{
+							kind: 'workflow',
+							name: 'Weekly summary',
+							description: 'Creates a summary for the app.',
+							status: 'existing',
+							resourceId: 'workflow-1',
+						},
+					],
+					additionalInstructions: 'Use compact cards.',
+				},
+			},
+			targets: [['apps create', appBlueprintResumeSchema]],
 		},
 	];
 
 	const cases = rows.flatMap(({ label, request, targets }) =>
 		targets.map(
 			([tool, schema]) =>
-				[`${label} → ${tool}`, request, schema] as [string, InstanceAiConfirmRequest, ZodType],
+				[`${label} → ${tool}`, request, schema] as [
+					string,
+					InstanceAiConfirmRequest,
+					Zod3Type | Zod4Type,
+				],
 		),
 	);
 
@@ -198,8 +218,8 @@ describe('confirmation payload → tool resume schema contract', () => {
 		domainAccessDeny: true,
 		resourceDecision: true,
 		setupWorkflowApply: true,
-		setupWorkflowTestTrigger: true,
 		mcpConnect: true,
+		appBlueprint: true,
 	} satisfies Record<InstanceAiConfirmRequestKind, true>;
 
 	it('covers every confirmation kind the API accepts', () => {

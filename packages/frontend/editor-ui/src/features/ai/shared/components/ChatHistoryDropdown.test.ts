@@ -170,6 +170,42 @@ describe('ChatHistoryDropdown', () => {
 		expect(emptyItems[1]).toMatchObject({ label: 'No chats yet', header: true });
 	});
 
+	it('adds trailing items after every date group and selects them without a double-click delay', async () => {
+		vi.useFakeTimers();
+		try {
+			const leadingItem: TestItem = { id: 'new-chat', label: 'New chat' };
+			const trailingItems: TestItem[] = [{ id: 'load-more', label: 'Load more', keepOpen: true }];
+
+			const withoutLeading = mountHistory([item('today', 0), item('older', 8)], true, {
+				trailingItems,
+			});
+			expect(
+				withoutLeading
+					.getComponent({ name: 'N8nDropdownMenu' })
+					.props('items')
+					.map((menuItem: TestItem) => menuItem.id),
+			).toEqual(['group-Today', 'today', 'group-Older', 'older', 'load-more']);
+
+			const loadMore = withoutLeading
+				.findAllComponents({ name: 'N8nText' })
+				.find((label) => label.text() === 'Load more');
+			await loadMore?.trigger('click');
+			await loadMore?.trigger('dblclick');
+			expect(withoutLeading.emitted('select')).toEqual([['load-more']]);
+			expect(withoutLeading.emitted('item-dblclick')).toBeUndefined();
+
+			const withLeading = mountHistory([item('today', 0)], false, { leadingItem, trailingItems });
+			expect(
+				withLeading
+					.getComponent({ name: 'N8nDropdownMenu' })
+					.props('items')
+					.map((menuItem: TestItem) => menuItem.id),
+			).toEqual(['new-chat', 'group-Today', 'today', 'load-more']);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it('keeps the leading item clickable while loading, instead of hiding it behind skeletons', async () => {
 		const leadingItem: TestItem = { id: 'new-chat', label: 'New chat', testId: 'new-chat' };
 
@@ -255,5 +291,71 @@ describe('ChatHistoryDropdown', () => {
 		actionButton.focus();
 		await user.tab();
 		expect(result.queryByTestId('chat-history-list')).not.toBeInTheDocument();
+	});
+	it('keeps hover events away from every row only while a row is being renamed', async () => {
+		const renderHistory = createComponentRenderer(ChatHistoryDropdown);
+		const result = renderHistory({
+			props: {
+				items: [item('today', 0), item('older', 10)],
+				searchPlaceholder: 'Search history',
+				contentTestId: 'chat-history-list',
+				actionButtonLabel: 'Conversation actions',
+				editingItemId: 'today',
+			},
+			slots: {
+				trigger: '<button data-test-id="history-trigger">History</button>',
+				'item-edit': '<input aria-label="Rename conversation" />',
+			},
+		});
+		await fireEvent.click(result.getByTestId('history-trigger'));
+		const rows = result.getAllByTestId('chat-history-item');
+
+		// The menu moves focus from a row's own hover listeners.
+		const hoveredRows = () => {
+			const reached: number[] = [];
+			rows.forEach((row, index) => {
+				const listener = () => reached.push(index);
+				for (const type of ['pointermove', 'pointerleave']) {
+					row.addEventListener(type, listener);
+					row.dispatchEvent(new Event(type, { bubbles: true, cancelable: true }));
+					row.removeEventListener(type, listener);
+				}
+			});
+			return reached;
+		};
+		expect(hoveredRows()).toEqual([]);
+
+		await result.rerender({ editingItemId: undefined });
+		expect(hoveredRows()).toEqual([0, 0, 1, 1]);
+	});
+	it('keeps clicks and keys inside the edit row away from the row', async () => {
+		const renderHistory = createComponentRenderer(ChatHistoryDropdown);
+		const result = renderHistory({
+			props: {
+				items: [item('today', 0)],
+				searchPlaceholder: 'Search history',
+				contentTestId: 'chat-history-list',
+				actionButtonLabel: 'Conversation actions',
+				editingItemId: 'today',
+			},
+			slots: {
+				trigger: '<button data-test-id="history-trigger">History</button>',
+				'item-edit': '<input aria-label="Rename conversation" />',
+			},
+		});
+		await fireEvent.click(result.getByTestId('history-trigger'));
+		const row = result.getByTestId('chat-history-item');
+		const reached: string[] = [];
+		for (const type of ['pointerdown', 'click', 'keydown']) {
+			row.addEventListener(type, () => reached.push(type));
+		}
+
+		const input = result.getByLabelText('Rename conversation');
+		await fireEvent.pointerDown(input);
+		await fireEvent.click(input);
+		await fireEvent.keyDown(input, { key: ' ' });
+
+		expect(reached).toEqual([]);
+		expect(result.emitted().select).toBeUndefined();
 	});
 });

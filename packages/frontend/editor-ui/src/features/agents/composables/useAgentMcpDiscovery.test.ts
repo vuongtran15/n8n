@@ -38,11 +38,7 @@ vi.mock('@/features/credentials/credentials.store', async (importOriginal) => ({
 
 vi.mock('@/app/stores/ui.store', async (importOriginal) => ({
 	...(await importOriginal<typeof import('@/app/stores/ui.store')>()),
-	listenForModalChanges: ({
-		onModalClosed,
-	}: {
-		onModalClosed?: (modalName: string) => void;
-	}) => {
+	listenForModalChanges: ({ onModalClosed }: { onModalClosed?: (modalName: string) => void }) => {
 		credentialModalListeners.onModalClosed = onModalClosed;
 	},
 }));
@@ -175,6 +171,7 @@ describe('useAgentMcpDiscovery', () => {
 
 		expect(createAndAuthorize).toHaveBeenCalledWith('githubMcpOAuth2Api', undefined, {
 			projectId: 'project-1',
+			suggestedName: 'GitHub MCP',
 		});
 		expect(onCredentialCreated).toHaveBeenCalledWith({
 			authType: 'githubMcpOAuth2Api',
@@ -216,13 +213,32 @@ describe('useAgentMcpDiscovery', () => {
 			true,
 			false,
 			'project-1',
-			undefined,
+			'GitHub MCP',
 			'github',
 			expect.objectContaining({
 				id: 'github',
 				name: 'github',
 				type: '@n8n/mcp-registry.github',
 			}),
+		);
+	});
+
+	it('opens the credential modal with the suggested name when quick connect is not available', () => {
+		const uiStore = useUIStore();
+		const openNewCredential = vi.spyOn(uiStore, 'openNewCredential');
+		const adapter = useAgentMcpDiscovery('project-1').createCredentialAdapter(
+			() => server,
+			vi.fn(),
+		);
+
+		adapter.openNewCredential('githubMcpOAuth2Api', item, ['githubMcpOAuth2Api']);
+
+		expect(openNewCredential).toHaveBeenCalledWith(
+			'githubMcpOAuth2Api',
+			false,
+			false,
+			'project-1',
+			'GitHub MCP',
 		);
 	});
 

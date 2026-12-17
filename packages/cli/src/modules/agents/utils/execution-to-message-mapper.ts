@@ -16,6 +16,7 @@ type ExecutionTranscript = Pick<
 	| 'error'
 	| 'createdAt'
 	| 'inputMessages'
+	| 'stopReport'
 >;
 
 type ToolCallTimelineEvent = Extract<TimelineEvent, { type: 'tool-call' }>;
@@ -23,6 +24,18 @@ type ToolCallContentPart = AgentPersistedMessageContentPart & {
 	type: 'tool-call';
 	toolCallId: string;
 };
+
+/** A model-call stop code. Budget codes (`budget.*`) do not match. */
+const MODEL_GUARDRAIL_STOP_CODE = /^guardrail\.[a-zA-Z]+\.[A-Za-z0-9_-]+$/;
+
+/** The model-guardrail stop code on this turn, when the timeline recorded one. */
+function modelGuardrailStopCode(timeline: TimelineEvent[] | null | undefined): string | undefined {
+	for (const event of timeline ?? []) {
+		if (event.type !== 'guardrail') continue;
+		if (MODEL_GUARDRAIL_STOP_CODE.test(event.code)) return event.code;
+	}
+	return undefined;
+}
 
 function textPart(text: string): AgentPersistedMessageContentPart | null {
 	if (!text.trim()) return null;
@@ -60,6 +73,7 @@ function mergeTerminalToolCallPart(
 		startTime: previous.startTime ?? terminal.startTime,
 		endTime: terminal.endTime ?? previous.endTime,
 		canceled: terminal.canceled ?? previous.canceled,
+		simulation: terminal.simulation ?? previous.simulation,
 	};
 }
 
@@ -94,6 +108,7 @@ function timelineToolCallToPart(event: ToolCallTimelineEvent): AgentPersistedMes
 		...(event.startTime > 0 ? { startTime: event.startTime } : {}),
 		...(event.endTime > 0 ? { endTime: event.endTime } : {}),
 		...(event.childTrace ? { childTrace: event.childTrace } : {}),
+		...(event.simulation ? { simulation: event.simulation } : {}),
 	};
 
 	if (state === undefined) return base;
@@ -247,15 +262,28 @@ function executionSegmentToMessagesDto(execution: ExecutionTranscript): AgentPer
 		!isFatalSessionOutcomeError(execution.error, execution.timeline)
 			? execution.error
 			: undefined;
-	if (backgroundJobSignal || assistantContent.length > 0 || executionError !== undefined) {
+	// A model guardrail stop persists as success with no assistant text.
+	// Keep an assistant message so history can show the callout.
+	const guardrailStopCode = modelGuardrailStopCode(execution.timeline);
+
+	if (
+		execution.stopReport ||
+		backgroundJobSignal ||
+		assistantContent.length > 0 ||
+		executionError !== undefined ||
+		execution.status === 'cancelled' ||
+		guardrailStopCode !== undefined
+	) {
 		messages.push({
 			id: `${execution.id}:assistant`,
 			role: 'assistant',
 			content: assistantContent,
+			...(execution.stopReport ? { stopReport: true } : {}),
 			...(backgroundJobSignal ? { backgroundTaskSignal: backgroundJobSignal } : {}),
 			executionId: execution.id,
 			...(execution.status ? { executionStatus: execution.status } : {}),
 			...(executionError !== undefined ? { executionError } : {}),
+			...(guardrailStopCode !== undefined ? { guardrailStopCode } : {}),
 			createdAt,
 		});
 	}
@@ -304,8 +332,11 @@ export function executionsToMessagesDto(
 
 	return messages.filter(
 		(message) =>
+			message.stopReport ||
 			message.backgroundTaskSignal ||
 			message.content.length > 0 ||
-			message.executionError !== undefined,
+			message.executionError !== undefined ||
+			message.executionStatus === 'cancelled' ||
+			message.guardrailStopCode !== undefined,
 	);
 }

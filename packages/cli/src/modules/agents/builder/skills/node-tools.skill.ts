@@ -1,5 +1,5 @@
 import type { RuntimeSkill } from '@n8n/agents';
-import { ASK_QUESTIONS_TOOL_NAME } from '@n8n/api-types';
+import { SHARED_BUILDER_TOOL_NAMES } from '@n8n/api-types';
 
 import { INITIAL_BUILD_NOTE } from '../prompts/initial-build.prompt';
 
@@ -9,20 +9,14 @@ export function nodeToolsSkill(): RuntimeSkill {
 		name: 'Agent Builder Node Tools',
 		description:
 			'Use whenever adding, removing, or updating an n8n node-backed tool, including search_nodes/get_node_types discovery, nodeParameters, node credential slots, $fromAI usage, n8n expressions, and HTTP Request Tool configuration.',
-		recommendedTools: [
-			'agent-context',
-			'search_nodes',
-			'get_node_types',
-			'setup_credentials',
-			'agent_builder_patch_config',
-		],
+		recommendedToolGroups: ['agents', 'nodes', 'credentials'],
 		allowedTools: [
 			'agent-context',
 			'search_nodes',
 			'get_node_types',
 			'setup_credentials',
 			'get_node_parameter_options',
-			'agent_builder_ask_questions',
+			'ask_user',
 			'agent_builder_patch_config',
 			'agent_builder_write_config',
 			'load_skill',
@@ -51,7 +45,7 @@ Use only an exact URL explicitly supplied by the user for
 ask which URL the tool should fetch. During an initial build, add this to the
 pending setup and include the URL question in the single trailing \`agent_builder_finish_setup\`
 call; add the tool with the returned URL after the user answers. On later
-turns, call \`${ASK_QUESTIONS_TOOL_NAME}\` and wait for the answer before
+turns, call \`${SHARED_BUILDER_TOOL_NAMES.ASK_USER}\` and wait for the answer before
 mutating the config. Do not search for, derive, infer, guess, or invent a URL
 from a service name, requested action, documentation, or common API
 conventions. Never add an incomplete tool or use a placeholder URL.
@@ -75,9 +69,12 @@ conventions. Never add an incomplete tool or use a placeholder URL.
 - Use the tool node id from discovery, usually ending in \`Tool\`.
 - Put fixed values in \`nodeParameters\`; use complete n8n expressions for values the agent should decide at runtime:
   \`={{ $fromAI('message', 'The message to send', 'string') }}\`.
-- \`n8n-nodes-base.httpRequestTool\` requires a fixed \`nodeParameters.url\`; it
-  does not work with a dynamic or model-selected URL. Never use \`$fromAI\` in
-  the URL; use it only in other request fields.
+- \`n8n-nodes-base.httpRequestTool\` (v4.6+) separates \`nodeParameters.baseUrl\`
+  (required fixed base URL explicitly supplied by the user — never use \`$fromAI\`
+  or expressions in \`baseUrl\`) and \`nodeParameters.path\` (optional path appended
+  to \`baseUrl\`, which supports expressions including \`$fromAI\` for dynamic REST
+  path parameters, e.g. \`=/api/v1/workflows/{{ $fromAI('workflow_id', 'Workflow ID', 'string') }}\`).
+  Older versions (< 4.6) require a fixed \`nodeParameters.url\` with no \`$fromAI\`.
 - For stable dynamic selectors, load \`agent-builder-resource-locators\` and
   follow it.
 - Never write literal \`"$fromAI"\` or bare \`$fromAI\`; the node will treat it as the actual value.
@@ -96,7 +93,7 @@ conventions. Never add an incomplete tool or use a placeholder URL.
 Node tool parameters inside \`nodeParameters\` can use n8n expressions.
 Prefer \`$fromAI\` whenever the target agent should decide a value at runtime,
 except where this skill requires a fixed value, especially the HTTP Request
-Tool URL.
+Tool Base URL (or legacy URL).
 Do not use \`$fromAI\` for stable resource IDs that the target agent cannot know
 at runtime, such as Linear \`teamId\`, project IDs, channel IDs, calendar IDs,
 database IDs, table IDs, or other dynamic "Name or ID" selectors. Resolve those
@@ -123,6 +120,8 @@ through \`$json\`; use \`$fromAI\` for those fields instead.
 - Node tools execute inline, so never use waiting operations such as \`sendAndWait\`
   or \`dispatchAndWait\`. When the user requests human approval, configure the
   intended non-waiting operation and set \`requireApproval: true\` on the tool.
+  Load \`agent-builder-human-review\` to choose and configure its reviewers.
+  Put waiting review steps in a review workflow, not in the tool itself.
 
 ## Verify
 

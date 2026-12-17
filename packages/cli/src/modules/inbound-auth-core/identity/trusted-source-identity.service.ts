@@ -23,8 +23,13 @@ import {
 	type TrustedSource,
 	type Verified,
 } from '@n8n/inbound-auth';
-import { GLOBAL_OWNER_ROLE_SLUG, type Principal, type SecurityContext } from '@n8n/permissions';
-import { UnexpectedError } from 'n8n-workflow';
+import {
+	GLOBAL_OWNER_ROLE_SLUG,
+	isReservedGlobalRole,
+	type Principal,
+	type SecurityContext,
+} from '@n8n/permissions';
+import { UnexpectedError } from '@n8n/errors';
 
 import type { TrustedSourceIdentityEntity } from '../database/entities/trusted-source-identity.entity';
 import {
@@ -68,6 +73,9 @@ function buildContext(
 			issuer: verified.source.issuer,
 			subject: external.subject,
 		},
+		// The token of a person can hold the same claim, so the claim alone does not decide.
+		...(subject.type === 'service' &&
+			external.subIdentity !== undefined && { subIdentityId: external.subIdentity }),
 		clientId: external.clientId,
 		tokenScopes: external.scopes,
 		resource: verified.resource,
@@ -289,7 +297,7 @@ export class TrustedSourceIdentityService extends IdentityService {
 	): Promise<Resolved> {
 		const { provision } = source.config.identity;
 
-		if (provision.human === 'off') return { ok: false, reason: 'provision-refused' };
+		if (provision.person === 'off') return { ok: false, reason: 'provision-refused' };
 
 		const email = external.email;
 
@@ -344,7 +352,7 @@ export class TrustedSourceIdentityService extends IdentityService {
 	}
 
 	private async isAssignableInstanceRole(slug: string, ctx: OperationContext): Promise<boolean> {
-		if (slug === GLOBAL_OWNER_ROLE_SLUG) return false;
+		if (isReservedGlobalRole(slug)) return false;
 		if (!(await this.identities.globalRoleExists(slug, ctx))) return false;
 		return this.roleService.isRoleLicensed(slug);
 	}
@@ -396,7 +404,7 @@ export class TrustedSourceIdentityService extends IdentityService {
 		const { source } = verified;
 		const identity = source.config.identity;
 
-		const translated = translateClaims(verified.claims, identity.claimMapping, this.logger);
+		const translated = await translateClaims(verified.claims, identity.claimMapping, this.logger);
 
 		if (!translated.ok) return translated;
 
@@ -408,6 +416,21 @@ export class TrustedSourceIdentityService extends IdentityService {
 				: await this.resolveBinding(source, externalIdentity);
 
 		if (!resolved.ok) return resolved;
+
+		if (resolved.value.type === 'service' && externalIdentity.subIdentity === undefined) {
+			if (identity.missingSubIdentity === 'refuse') {
+				return {
+					ok: false,
+					reason: 'not-an-access-token',
+					detail: 'the token has no usable sub-identity',
+				};
+			}
+			// Audit events of this request cannot name the login. The line holds nothing from the token.
+			this.logger.warn('Service account token has no usable sub-identity', {
+				sourceId: source.id,
+				userId: resolved.value.id,
+			});
+		}
 
 		return {
 			ok: true,

@@ -1,11 +1,12 @@
-import type { AgentJsonTaskConfig, AgentTaskDto } from '@n8n/api-types';
+import type { AgentConfigValidationIssue, AgentJsonTaskConfig, AgentTaskDto } from '@n8n/api-types';
 import { enableAutoUnmount, flushPromises, mount } from '@vue/test-utils';
-import { screen } from '@testing-library/vue';
+import { screen, waitFor, within } from '@testing-library/vue';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AGENT_TASK_MODAL_KEY } from '../constants';
 import AgentSchedulesRow from '../components/AgentSchedulesRow.vue';
+import AgentChipButton from '../components/AgentChipButton.vue';
 
 enableAutoUnmount(afterEach);
 
@@ -62,14 +63,8 @@ function mountRow(taskRefs: AgentJsonTaskConfig[] = [], extraProps: Record<strin
 		},
 		global: {
 			stubs: {
-				N8nButton: {
-					props: ['disabled'],
-					template:
-						'<button v-bind="$attrs" :disabled="disabled" @click="$emit(\'click\')"><slot name="icon" /><slot /></button>',
-				},
 				N8nIcon: { template: '<span />' },
 				N8nText: { template: '<span><slot /></span>' },
-				N8nTooltip: { template: '<span><slot /></span>' },
 			},
 		},
 	});
@@ -79,6 +74,179 @@ describe('AgentSchedulesRow', () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		getAgentTasksSpy.mockResolvedValue([]);
+	});
+
+	it('keeps the disabled add action reachable and blocks task changes', async () => {
+		getAgentTasksSpy.mockResolvedValue([makeTask()]);
+		const wrapper = mountRow([taskRef()], { disabled: true });
+		await flushPromises();
+		const user = userEvent.setup();
+		const add = screen.getByRole('button', { name: 'agents.builder.tasks.add' });
+		expect(add.closest('[inert]')).toBeNull();
+		expect(add).not.toBeDisabled();
+		expect(add).toHaveAttribute('aria-disabled', 'true');
+		await user.tab();
+		expect(add).toHaveFocus();
+		await waitFor(() =>
+			expect(screen.getByTestId('tooltip-content')).toHaveTextContent('agents.builder.tasks.add'),
+		);
+		await user.keyboard('{Escape}');
+		expect(add).toHaveFocus();
+		await user.click(add);
+		await user.keyboard('{Enter} ');
+		await wrapper.get('[data-testid="agent-capabilities-task-row"]').trigger('contextmenu');
+		expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
+		expect(openModalWithDataSpy).not.toHaveBeenCalled();
+		expect(deleteAgentTaskSpy).not.toHaveBeenCalled();
+		expect(wrapper.emitted('toggle-task')).toBeUndefined();
+
+		await wrapper.setProps({ disabled: false });
+		expect(add).not.toHaveAttribute('aria-disabled');
+		await user.click(add);
+		expect(openModalWithDataSpy).toHaveBeenCalledOnce();
+	});
+
+	it.each([
+		['missing_required', 'missingRequired'],
+		['invalid_value', 'task.invalidValue'],
+		['missing_credential', 'missingCredential'],
+		['invalid_credential', 'invalidCredential'],
+		['incompatible_credential', 'incompatibleCredential'],
+		['missing_reference', 'missingReference'],
+		['incompatible_reference', 'incompatibleReference'],
+	] satisfies Array<[AgentConfigValidationIssue['code'], string]>)(
+		'keeps the schedule message for %s',
+		async (code, key) => {
+			getAgentTasksSpy.mockResolvedValue([makeTask()]);
+			const wrapper = mountRow([taskRef()], {
+				validationIssues: [{ code, path: 'tasks.0', capability: { kind: 'task', id: 'task-1' } }],
+			});
+			await flushPromises();
+
+			expect(wrapper.getComponent(AgentChipButton).props('invalidReasons')).toEqual([
+				`agents.builder.validation.issue.${key}`,
+			]);
+		},
+	);
+
+	describe('testing a schedule', () => {
+		const testRequest = { objective: 'Do X', taskId: 'task-1', source: 'schedule' };
+
+		it('has no test button of its own beside a schedule', async () => {
+			getAgentTasksSpy.mockResolvedValue([makeTask()]);
+			const wrapper = mountRow([taskRef()], { isRunnable: true });
+			await flushPromises();
+
+			expect(wrapper.find('[data-testid="agent-capabilities-test-task"]').exists()).toBe(false);
+		});
+
+		it('reports the saved schedules for the Test agent button', async () => {
+			getAgentTasksSpy.mockResolvedValue([makeTask()]);
+			const wrapper = mountRow([taskRef()], { isRunnable: true });
+			await flushPromises();
+
+			expect(wrapper.emitted('update:test-targets')?.at(-1)).toEqual([
+				{
+					schedules: [{ id: 'task-1', name: 'Daily summary', objective: 'Do X' }],
+					removing: false,
+				},
+			]);
+		});
+
+		it('reports a schedule being removed, so it can not be tested meanwhile', async () => {
+			getAgentTasksSpy.mockResolvedValue([makeTask()]);
+			const pending = Promise.withResolvers<void>();
+			deleteAgentTaskSpy.mockReturnValueOnce(pending.promise);
+			const wrapper = mountRow([taskRef()], { isRunnable: true });
+			await flushPromises();
+
+			await wrapper.get('[data-testid="agent-capabilities-task-row"]').trigger('contextmenu');
+			await userEvent.click(
+				await screen.findByRole('menuitem', { name: 'agents.builder.contextMenu.remove' }),
+			);
+			expect(wrapper.emitted('update:test-targets')?.at(-1)?.[0]).toMatchObject({ removing: true });
+			pending.resolve();
+			await flushPromises();
+			expect(wrapper.emitted('update:test-targets')?.at(-1)?.[0]).toMatchObject({
+				removing: false,
+			});
+		});
+
+		it('tests a schedule from Test now in its menu', async () => {
+			getAgentTasksSpy.mockResolvedValue([makeTask()]);
+			const wrapper = mountRow([taskRef()], { isRunnable: true });
+			await flushPromises();
+
+			await wrapper.get('[data-testid="agent-capabilities-task-row"]').trigger('contextmenu');
+			await userEvent.click(
+				await screen.findByRole('menuitem', { name: 'agents.builder.contextMenu.testNow' }),
+			);
+
+			expect(wrapper.emitted('preview-task')).toEqual([[testRequest]]);
+			expect(openModalWithDataSpy).not.toHaveBeenCalled();
+		});
+
+		it('lists the validation issues in the tooltip of a disabled Test now, like the Test button', async () => {
+			getAgentTasksSpy.mockResolvedValue([makeTask()]);
+			const wrapper = mountRow([taskRef()], {
+				isRunnable: false,
+				validationIssues: [
+					{
+						code: 'missing_required',
+						path: 'agent.model',
+						message: 'Missing model',
+						capability: { kind: 'llm' },
+					},
+				] as never,
+			});
+			await flushPromises();
+			const user = userEvent.setup();
+
+			await wrapper.get('[data-testid="agent-capabilities-task-row"]').trigger('contextmenu');
+			const testNow = await screen.findByRole('menuitem', {
+				name: 'agents.builder.contextMenu.testNow',
+			});
+			await user.hover(within(testNow).getByTestId('agent-context-menu-test-disabled-reason'));
+
+			await waitFor(() =>
+				expect(
+					screen.getAllByTestId('tooltip-content').map((tip) => tip.textContent ?? ''),
+				).toEqual(
+					expect.arrayContaining([
+						expect.stringContaining('agents.builder.validation.issue.missingRequired'),
+					]),
+				),
+			);
+		});
+
+		it.each([
+			['the agent cannot run', { isRunnable: false }, 'agents.builder.preview.disabledTooltip'],
+			[
+				'Preview is unavailable',
+				{ isRunnable: true, previewDisabledReason: 'Assistant is working' },
+				'Assistant is working',
+			],
+		])('blocks a test when %s and explains why', async (_case, props, tooltip) => {
+			getAgentTasksSpy.mockResolvedValue([makeTask()]);
+			const wrapper = mountRow([taskRef()], props);
+			await flushPromises();
+			const user = userEvent.setup();
+
+			await wrapper.get('[data-testid="agent-capabilities-task-row"]').trigger('contextmenu');
+			const testNow = await screen.findByRole('menuitem', {
+				name: 'agents.builder.contextMenu.testNow',
+			});
+			expect(testNow).toHaveAttribute('aria-disabled', 'true');
+			await user.hover(within(testNow).getByTestId('agent-context-menu-test-disabled-reason'));
+			await waitFor(() =>
+				expect(
+					screen.getAllByTestId('tooltip-content').map((tip) => tip.textContent ?? ''),
+				).toEqual(expect.arrayContaining([expect.stringContaining(tooltip)])),
+			);
+			await user.click(testNow);
+
+			expect(wrapper.emitted('preview-task')).toBeUndefined();
+		});
 	});
 
 	it('renders fetched task bodies with their config state', async () => {
@@ -285,7 +453,12 @@ describe('AgentSchedulesRow', () => {
 		);
 
 		const modalData = openModalWithDataSpy.mock.calls[0][0].data;
-		modalData.onPreview('Test these instructions');
-		expect(wrapper.emitted('preview-task')).toEqual([['Test these instructions']]);
+		await wrapper.setProps({ previewDisabledReason: 'Assistant is working' });
+		expect(modalData.getPreviewDisabledReason()).toBe('Assistant is working');
+		await wrapper.setProps({ previewDisabledReason: undefined });
+		expect(modalData.getPreviewDisabledReason()).toBeUndefined();
+		const request = { objective: 'Edited objective', taskId: 'task-1', source: 'schedule_modal' };
+		modalData.onPreview(request);
+		expect(wrapper.emitted('preview-task')).toEqual([[request]]);
 	});
 });

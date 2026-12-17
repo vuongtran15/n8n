@@ -12,6 +12,10 @@ import { isTriggerNodeType } from 'n8n-workflow';
 import { z } from 'zod';
 
 import type { OrchestrationContext } from '../../types';
+import {
+	TRIGGER_INPUT_DATA_DESCRIPTION,
+	TRIGGER_NODE_NAME_DESCRIPTION,
+} from '../shared/trigger-input-descriptions';
 import { buildEmptyOutputNote, buildNodePreviews } from './verification/analyze-result';
 import { deriveVerificationClaim } from './verification/claim';
 import {
@@ -74,34 +78,8 @@ export const verifyBuiltWorkflowInputSchema = z.object({
 			'The work item ID from the build (wi_XXXXXXXX). Optional for follow-up verification; when omitted, the latest build outcome for workflowId in this thread is used.',
 		),
 	workflowId: z.string().describe('The workflow ID to verify'),
-	inputData: z
-		.record(z.unknown())
-		.optional()
-		.describe(
-			"Input data for the workflow trigger. Shape MUST match the trigger's real-world output: " +
-				'Form Trigger -> flat field map like {name: "Alice", email: "a@b.c"} (do NOT wrap in formFields); ' +
-				'Webhook -> a flat payload like {event: "signup", userId: "..."} is placed under `body` and leaves ' +
-				'`query`, `headers` and `params` EMPTY. When any expression reads $json.query.*, $json.headers.* or ' +
-				'$json.params.*, pass the request envelope instead: {body: {...}, query: {caller: "+1555..."}, ' +
-				'headers: {"x-github-event": "issues"}, params: {...}}. A flat payload cannot exercise those fields, they resolve ' +
-				'empty, and a simulated downstream node still looks green; ' +
-				'Chat Trigger -> {chatInput: "user message"}; ' +
-				'Schedule Trigger -> omit inputData. ' +
-				"If you wrap a form payload in {formFields: {...}} the adapter will reject the call; the builder's " +
-				'downstream expressions reference $json.<field>, matching the flat production shape.',
-		),
-	triggerNodeName: z
-		.string()
-		.min(1)
-		.optional()
-		.describe(
-			'Name of the trigger node to start verification from. REQUIRED when the workflow has ' +
-				'more than one trigger: without it a single trigger is auto-detected and the other ' +
-				"triggers' branches are never verified. To cover every branch, call verify once per " +
-				"trigger. Trigger names come from workflow_builder_build_workflow's `triggerNodes` or " +
-				'workflow_builder_workflows(action="get-as-code"). Never disable, delete, reorder, or re-save a workflow — ' +
-				'and never build a throwaway copy — to reach a branch; use this instead.',
-		),
+	inputData: z.record(z.string(), z.unknown()).optional().describe(TRIGGER_INPUT_DATA_DESCRIPTION),
+	triggerNodeName: z.string().min(1).optional().describe(TRIGGER_NODE_NAME_DESCRIPTION),
 	timeout: z
 		.number()
 		.int()
@@ -121,7 +99,7 @@ export const verifyBuiltWorkflowInputSchema = z.object({
 		.optional()
 		.describe('Max characters per node preview in the compact response (default 600).'),
 	fixtureOverrides: z
-		.record(z.array(z.record(z.unknown())))
+		.record(z.string(), z.array(z.record(z.string(), z.unknown())))
 		.optional()
 		.describe(
 			'Optional per-run output fixtures keyed by node name. Only nodes already classified as simulated in the build outcome may be overridden. Use this for alternate deterministic scenarios, not raw trigger input. ' +
@@ -204,7 +182,7 @@ const verifyBuiltWorkflowOutputSchema = z.object({
 	 */
 	liveStateNote: z.string().optional(),
 	claim: verificationClaimSchema.optional(),
-	data: z.record(z.unknown()).optional(),
+	data: z.record(z.string(), z.unknown()).optional(),
 	error: z.string().optional(),
 	remediation: remediationOutputSchema,
 	guidance: z.string().optional(),
@@ -218,7 +196,7 @@ export function createVerifyBuiltWorkflowTool(context: OrchestrationContext) {
 		.description(
 			'Standard post-build verifier: runs a built workflow with sidecar verification context from the build outcome ' +
 				'(pin data, mocked credentials, trigger-shaped inputData; all trigger types supported). ' +
-				'Use `workflow_builder_executions(action="run")` only for ad hoc runs outside build verification. ' +
+				'Run `run_workflow` through `call_tool` only for ad hoc runs outside build verification. ' +
 				'CRITICAL: `inputData` shape depends on the trigger type (see the field description) — a wrong shape produces ' +
 				'null downstream values that look like an expression bug; re-run verify with the correct shape instead of patching the workflow.',
 		)
@@ -231,7 +209,7 @@ export function createVerifyBuiltWorkflowTool(context: OrchestrationContext) {
 			const { input: resolvedInput, workflowId, workflowTaskService } = target;
 
 			// Verification executes the workflow, so it follows the same admin policy as
-			// workflow_builder_executions(action="run"). Plan approval does not lift a block.
+			// run_workflow. Plan approval does not lift a block.
 			if (target.domainContext.permissions?.runWorkflow === 'blocked') {
 				return await handleBlockedVerification({
 					input: resolvedInput,
@@ -253,7 +231,7 @@ export function createVerifyBuiltWorkflowTool(context: OrchestrationContext) {
 				domainContext: target.domainContext,
 				workflowTaskService,
 				logger: context.logger,
-				fallbackModelConfig: context.modelId,
+				model: context.modelId,
 				modelFetch: context.modelFetch,
 			});
 
@@ -452,6 +430,19 @@ export function createVerifyBuiltWorkflowTool(context: OrchestrationContext) {
 				.filter((note): note is string => note !== undefined)
 				.join(' ');
 
+			// When the agent replies before setup, the host routes setup after that reply
+			// and the user gets a second closing reply. Ask for setup first, unless the
+			// result asks for a code fix.
+			const setupGuidance =
+				!analysis.remediation?.shouldEdit &&
+				buildOutcome.setupRequirement?.status === 'required' &&
+				!target.stateBefore?.setupRoutedAt
+					? `Setup is still open for this workflow. When verification is done, run \`setup_workflow\` through \`call_tool\` with workflowId "${workflowId}" before you reply, also when the user wants to connect accounts later: setup only lists what is open, and the user can skip it. Then write one reply that covers the test result and the setup state.`
+					: undefined;
+			const guidance = [analysis.remediation?.guidance, setupGuidance]
+				.filter((text): text is string => text !== undefined)
+				.join(' ');
+
 			const maxDataChars = resolvedInput.maxDataChars ?? DEFAULT_NODE_PREVIEW_CHARS;
 			const simulatedNames = new Set(analysis.reachedSimulatedNodes.map((n) => n.nodeName));
 			return {
@@ -486,7 +477,7 @@ export function createVerifyBuiltWorkflowTool(context: OrchestrationContext) {
 				...(resolvedInput.includeData ? { data: result.data } : {}),
 				error: analysis.errorMessage,
 				remediation: analysis.remediation,
-				guidance: analysis.remediation?.guidance,
+				guidance: guidance.length > 0 ? guidance : undefined,
 			};
 		})
 		.build();

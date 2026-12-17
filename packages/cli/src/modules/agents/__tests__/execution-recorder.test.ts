@@ -1,6 +1,6 @@
 import type { BuiltTool, StreamChunk } from '@n8n/agents';
 
-import { ExecutionRecorder, type TimelineEvent } from '../execution-recorder';
+import { buildApprovalArgs, ExecutionRecorder, type TimelineEvent } from '../execution-recorder';
 import { buildToolRegistry } from '../tool-registry';
 import { executionToMessagesDto } from '../utils/execution-to-message-mapper';
 
@@ -13,6 +13,98 @@ function makeToolResultChunk(toolName: string, output: unknown, toolCallId = 'tc
 }
 
 describe('ExecutionRecorder', () => {
+	it.each([true, false])(
+		'records an immediate approval decision of %s without suspending',
+		(approved) => {
+			const recorder = new ExecutionRecorder();
+			recorder.record(makeToolCallChunk('write', { value: 1 }));
+			recorder.record({
+				type: 'tool-approval',
+				phase: 'requested',
+				toolCallId: 'tc1',
+				toolName: 'write',
+				request: {
+					type: 'approval',
+					workflowId: 'decision',
+					workflowExecutionId: '42',
+					args: { password: 'secret' },
+				},
+			});
+			recorder.record({
+				type: 'tool-approval',
+				phase: 'resolved',
+				toolCallId: 'tc1',
+				toolName: 'write',
+				response: { approved },
+			});
+			expect(recorder.suspended).toBe(false);
+			expect(recorder.getMessageRecord().timeline).toMatchObject([
+				{ type: 'tool-call' },
+				{
+					type: 'suspension',
+					suspendPayload: {
+						type: 'approval',
+						workflowId: 'decision',
+						workflowExecutionId: '42',
+						args: { password: '[REDACTED]' },
+					},
+				},
+				{ type: 'hitl-response', response: { approved } },
+			]);
+		},
+	);
+
+	it('keeps one approval request when its workflow parks', () => {
+		const recorder = new ExecutionRecorder();
+		recorder.record({
+			type: 'tool-approval',
+			phase: 'requested',
+			toolCallId: 'call',
+			toolName: 'write',
+			request: { type: 'approval' },
+		});
+		recorder.record({
+			type: 'tool-call-suspended',
+			runId: 'run',
+			toolCallId: 'call',
+			toolName: 'write',
+			suspendPayload: { type: 'workflow_wait' },
+		});
+		expect(recorder.suspended).toBe(true);
+		expect(recorder.getMessageRecord().timeline).toHaveLength(1);
+	});
+
+	it('replaces the workflow wake-up with the saved decision and retains later tool waits', () => {
+		const recorder = new ExecutionRecorder();
+		recorder.record({
+			type: 'tool-approval',
+			phase: 'requested',
+			toolCallId: 'call',
+			toolName: 'write',
+			request: { type: 'approval' },
+		});
+		recorder.recordHitlResponse('call', { type: 'workflow_finished' });
+		recorder.record({
+			type: 'tool-approval',
+			phase: 'resolved',
+			toolCallId: 'call',
+			toolName: 'write',
+			response: { approved: false },
+		});
+		expect(recorder.getMessageRecord().timeline).toMatchObject([
+			{ type: 'suspension' },
+			{ type: 'hitl-response', response: { approved: false } },
+		]);
+		recorder.record({
+			type: 'tool-call-suspended',
+			runId: 'run',
+			toolCallId: 'call',
+			toolName: 'write',
+			suspendPayload: { type: 'workflow_wait' },
+		});
+		expect(recorder.getMessageRecord().timeline).toHaveLength(3);
+	});
+
 	it.each([true, false])(
 		'keeps cumulative usage when final usage is absent (finish: %s)',
 		(finish) => {
@@ -35,6 +127,24 @@ describe('ExecutionRecorder', () => {
 			});
 		},
 	);
+
+	it.each([true, false])('keeps tool trace output on the timeline (started: %s)', (started) => {
+		const recorder = new ExecutionRecorder();
+		if (started) recorder.record(makeToolCallChunk('recall_memory', {}, 'tc-recall'));
+		recorder.record({
+			type: 'tool-result',
+			toolCallId: 'tc-recall',
+			toolName: 'recall_memory',
+			output: { entries: [] },
+			traceOutput: { entryIds: ['entry-1'] },
+		});
+
+		expect(recorder.getMessageRecord().timeline[0]).toMatchObject({
+			type: 'tool-call',
+			toolCallId: 'tc-recall',
+			traceOutput: { entryIds: ['entry-1'] },
+		});
+	});
 
 	it.each([true, false])(
 		'keeps canceled tool state in saved chat messages (started: %s)',
@@ -71,7 +181,7 @@ describe('ExecutionRecorder', () => {
 		},
 	);
 
-	it('scrubs titles in the initial signal', () => {
+	it('scrubs titles and file names in the initial signal', () => {
 		const recorder = new ExecutionRecorder(undefined, undefined, {
 			tasks: [
 				{
@@ -79,29 +189,54 @@ describe('ExecutionRecorder', () => {
 					title: 'Check api_key=example-value',
 					kind: 'subagent',
 					status: 'completed',
+					files: [
+						{
+							fileId: 'f-1',
+							fileName: 'api_key=example-value',
+							mimeType: 'text/plain',
+							sizeBytes: 9,
+						},
+					],
 				},
 			],
 		});
 		expect(recorder.getMessageRecord().timeline[0]).toMatchObject({
-			signal: { tasks: [{ title: 'Check [REDACTED]' }] },
+			signal: {
+				tasks: [{ title: 'Check [REDACTED]', files: [{ fileId: 'f-1', fileName: '[REDACTED]' }] }],
+			},
 		});
 	});
 
 	it('keeps the initial background signal in snapshots and final storage', () => {
 		const onSnapshot = vi.fn();
+		const file = { fileId: 'f-1', fileName: 'chart.png', mimeType: 'image/png', sizeBytes: 9 };
 		const recorder = new ExecutionRecorder(undefined, onSnapshot, {
-			tasks: [{ id: 'job-1', title: 'Research', kind: 'subagent', status: 'completed' }],
+			isFinal: true,
+			tasks: [
+				{ id: 'job-1', title: 'Research', kind: 'subagent', status: 'completed', files: [file] },
+			],
 		});
 		const initial = structuredClone(recorder.getMessageRecord().timeline);
+
 		expect(initial).toEqual([
 			{
 				type: 'background-task-signal',
 				timestamp: recorder.startedAt.getTime(),
 				signal: {
-					tasks: [{ id: 'job-1', title: 'Research', kind: 'subagent', status: 'completed' }],
+					isFinal: true,
+					tasks: [
+						{
+							id: 'job-1',
+							title: 'Research',
+							kind: 'subagent',
+							status: 'completed',
+							files: [file],
+						},
+					],
 				},
 			},
 		]);
+
 		recorder.record({ type: 'text-delta', id: 'text-1', delta: 'Done' });
 		recorder.record({ type: 'finish', finishReason: 'stop' });
 		expect(onSnapshot.mock.lastCall?.[0][0]).toEqual(initial[0]);
@@ -783,6 +918,31 @@ describe('ExecutionRecorder — node-tool $fromAI resolution', () => {
 		expect((tc.nodeParameters as Record<string, unknown>).channel).toBe('general');
 	});
 
+	it('keeps omitted blank numeric defaults unresolved in approvals and the timeline', () => {
+		const limit = "={{ $fromAI('limit', 'Maximum results', 'number', '') }}";
+		const summary = "=Limit: {{ $fromAI('summaryLimit', 'Maximum results', 'number', '   ') }}";
+		const registry = buildToolRegistry([
+			nodeTool('get_rows', 'n8n-nodes-base.googleSheets', {
+				limit,
+				summary,
+				offset: "={{ $fromAI('offset', 'Start at', 'number', '') }}",
+				label: "={{ $fromAI('label', 'Label', 'string', '') }}",
+			}),
+		]);
+		const input = { offset: 0 };
+		const parameters = { limit, summary, offset: 0, label: '' };
+
+		expect(buildApprovalArgs(input, registry.get('get_rows'))).toEqual({ parameters, input });
+
+		const recorder = new ExecutionRecorder(registry);
+		recorder.record(makeToolCallChunk('get_rows', input));
+		recorder.record(makeToolResultChunk('get_rows', { ok: true }));
+		expect(recorder.getMessageRecord().timeline[0]).toMatchObject({
+			type: 'tool-call',
+			nodeParameters: parameters,
+		});
+	});
+
 	it('substitutes $fromAI inside an auto-generated-marker template', () => {
 		const registry = buildToolRegistry([
 			nodeTool('search', 'n8n-nodes-base.http', {
@@ -899,6 +1059,42 @@ describe('ExecutionRecorder — node-tool $fromAI resolution', () => {
 				apiKey: '[REDACTED]',
 				message: 'visible',
 			},
+		});
+	});
+
+	it('keeps __proto__ keys in recorded input and redacts inside them', () => {
+		const registry = buildToolRegistry([nodeTool('send', 'n8n-nodes-base.http', {})]);
+		const rec = new ExecutionRecorder(registry);
+
+		rec.record({
+			type: 'tool-call',
+			toolCallId: 't1',
+			toolName: 'send',
+			input: JSON.parse('{"__proto__":{"password":"plain-secret-password","note":"hi"}}'),
+		} as never);
+
+		const tc = rec.getMessageRecord().timeline.find((e) => e.type === 'tool-call')!;
+		expect(Object.getPrototypeOf(tc.input)).toBe(Object.prototype);
+		expect(JSON.stringify(tc.input)).toBe('{"__proto__":{"password":"[REDACTED]","note":"hi"}}');
+	});
+
+	it('does not resolve templates to inherited values for keys the LLM did not provide', () => {
+		const registry = buildToolRegistry([
+			nodeTool('send', 'n8n-nodes-base.http', {
+				full: "={{ $fromAI('toString', 'Value', 'string') }}",
+				inline: "=Value: {{ $fromAI('constructor', 'Value', 'string') }}",
+				json: '={{ $json.constructor }}',
+			}),
+		]);
+		const rec = new ExecutionRecorder(registry);
+
+		rec.record({ type: 'tool-call', toolCallId: 't1', toolName: 'send', input: {} } as never);
+
+		const tc = rec.getMessageRecord().timeline.find((e) => e.type === 'tool-call')!;
+		expect(tc.nodeParameters).toEqual({
+			full: "={{ $fromAI('toString', 'Value', 'string') }}",
+			inline: "=Value: {{ $fromAI('constructor', 'Value', 'string') }}",
+			json: '={{ $json.constructor }}',
 		});
 	});
 });
@@ -1491,5 +1687,47 @@ describe('ExecutionRecorder — durable timeline events', () => {
 			endTime: 20,
 			output: { name: 'Ada' },
 		});
+	});
+
+	it('unwraps call_tool calls to the target workflow tool name, input, and registry metadata', () => {
+		const registry = new Map([
+			[
+				'notify_team',
+				{
+					kind: 'workflow' as const,
+					workflowId: 'wf-1',
+					workflowName: 'Notify Team',
+					triggerType: 'executeWorkflowTrigger',
+				},
+			],
+		]);
+		const recorder = new ExecutionRecorder(registry);
+		recorder.record({
+			type: 'tool-call',
+			toolCallId: 'tc-catalog',
+			toolName: 'call_tool',
+			input: { tool: 'notify_team', arguments: { id: '42', data: { reason: 'outage' } } },
+		} as StreamChunk);
+		recorder.record({
+			type: 'tool-result',
+			toolCallId: 'tc-catalog',
+			toolName: 'call_tool',
+			output: { executionId: 'exec-99', ok: true },
+		});
+
+		const result = recorder.getMessageRecord();
+		expect(result.timeline).toEqual([
+			expect.objectContaining({
+				type: 'tool-call',
+				kind: 'workflow',
+				name: 'notify_team',
+				toolCallId: 'tc-catalog',
+				input: { id: '42', data: { reason: 'outage' } },
+				workflowId: 'wf-1',
+				workflowName: 'Notify Team',
+				workflowExecutionId: 'exec-99',
+				success: true,
+			}),
+		]);
 	});
 });

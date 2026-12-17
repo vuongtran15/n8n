@@ -1,11 +1,13 @@
 import type { Logger } from '@n8n/backend-common';
 import { createTeamProject, createWorkflow, testDb, testModules } from '@n8n/backend-test-utils';
+import { GlobalConfig } from '@n8n/config';
 import type { WorkflowEntity } from '@n8n/db';
 import { Container } from '@n8n/di';
+import { DataSource } from '@n8n/typeorm';
 import { DateTime } from 'luxon';
 import { mock } from 'vitest-mock-extended';
 
-import { InsightsRawRepository } from '../insights-raw.repository';
+import { InsightsRaw } from '../insights-raw.entity';
 
 import {
 	createMetadata,
@@ -14,7 +16,8 @@ import {
 	createRawInsightsEvents,
 } from '../testing/db-utils';
 import type { PeriodUnit } from '../insights-shared';
-import { InsightsByPeriodRepository } from '../insights-by-period.repository';
+import { InsightsByPeriod } from '../insights-by-period.entity';
+import type { InsightsByPeriodRepository } from '../insights-by-period.repository';
 import { InsightsCompactionService } from '../insights-compaction.service';
 import { InsightsConfig } from '../insights.config';
 
@@ -27,6 +30,8 @@ type CompactionConfig = Pick<
 >;
 
 let defaultCompactionConfig: CompactionConfig;
+
+const isPostgres = Container.get(GlobalConfig).database.type === 'postgresdb';
 
 beforeAll(async () => {
 	await testModules.loadModules(['insights'], {
@@ -89,7 +94,7 @@ async function createRawSuccessEvents(
 }
 
 async function getCompactedTotal(periodUnit: PeriodUnit) {
-	const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+	const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 	const insights = await insightsByPeriodRepository.find();
 
 	return insights
@@ -98,7 +103,9 @@ async function getCompactedTotal(periodUnit: PeriodUnit) {
 }
 
 async function expectRawCount(expected: number) {
-	await expect(Container.get(InsightsRawRepository).count()).resolves.toBe(expected);
+	await expect(Container.get(DataSource).getRepository(InsightsRaw).count()).resolves.toBe(
+		expected,
+	);
 }
 
 describe('compaction', () => {
@@ -131,8 +138,8 @@ describe('compaction', () => {
 		])('$name', async ({ timestamps, batches }) => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsRawRepository = Container.get(InsightsRawRepository);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsRawRepository = Container.get(DataSource).getRepository(InsightsRaw);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 
 			const project = await createTeamProject();
 			const workflow = await createWorkflow({}, project);
@@ -162,8 +169,8 @@ describe('compaction', () => {
 		test('batch compaction split events in hourly insight periods', async () => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsRawRepository = Container.get(InsightsRawRepository);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsRawRepository = Container.get(DataSource).getRepository(InsightsRaw);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 
 			const project = await createTeamProject();
 			const workflow = await createWorkflow({}, project);
@@ -195,8 +202,8 @@ describe('compaction', () => {
 		test('batch compaction split events in hourly insight periods by type and workflow', async () => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsRawRepository = Container.get(InsightsRawRepository);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsRawRepository = Container.get(DataSource).getRepository(InsightsRaw);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 
 			const project = await createTeamProject();
 			const workflow1 = await createWorkflow({}, project);
@@ -204,11 +211,19 @@ describe('compaction', () => {
 
 			const batchSize = 100;
 
-			let timestamp = DateTime.utc().startOf('hour');
+			const startOfHour = DateTime.utc().startOf('hour');
+			let timestamp = startOfHour;
 			for (let i = 0; i < batchSize / 4; i++) {
 				await createRawInsightsEvent(workflow1, { type: 'success', value: 1, timestamp });
 				timestamp = timestamp.plus({ minute: 1 });
 			}
+
+			// Same type and hour as workflow1 to verify compaction groups by workflow (metaId)
+			await createRawInsightsEvent(workflow2, {
+				type: 'success',
+				value: 7,
+				timestamp: startOfHour,
+			});
 
 			for (let i = 0; i < batchSize / 4; i++) {
 				await createRawInsightsEvent(workflow1, { type: 'failure', value: 1, timestamp });
@@ -238,17 +253,17 @@ describe('compaction', () => {
 			});
 
 			// Expect 2 insights for workflow 1 (for success and failure)
-			// and 3 for workflow 2 (2 period starts for runtime_ms and 1 for time_saved_min)
-			expect(allCompacted).toHaveLength(5);
+			// and 4 for workflow 2 (1 for success, 2 period starts for runtime_ms, and 1 for time_saved_min)
+			expect(allCompacted).toHaveLength(6);
 			const metaIds = allCompacted.map((event) => event.metaId);
 
-			// meta id are ordered. first 2 are for workflow 1, last 3 are for workflow 2
+			// meta id are ordered. first 2 are for workflow 1, last 4 are for workflow 2
 			const uniqueMetaIds = [metaIds[0], metaIds[2]];
 			const workflow1Insights = allCompacted.filter((event) => event.metaId === uniqueMetaIds[0]);
 			const workflow2Insights = allCompacted.filter((event) => event.metaId === uniqueMetaIds[1]);
 
 			expect(workflow1Insights).toHaveLength(2);
-			expect(workflow2Insights).toHaveLength(3);
+			expect(workflow2Insights).toHaveLength(4);
 
 			const successInsights = workflow1Insights.find((event) => event.type === 'success');
 			const failureInsights = workflow1Insights.find((event) => event.type === 'failure');
@@ -259,8 +274,11 @@ describe('compaction', () => {
 			expect(successInsights!.value).toBe(25);
 			expect(failureInsights!.value).toBe(25);
 
+			const workflow2SuccessInsights = workflow2Insights.find((event) => event.type === 'success');
 			const runtimeMsEvents = workflow2Insights.filter((event) => event.type === 'runtime_ms');
 			const timeSavedMinEvents = workflow2Insights.find((event) => event.type === 'time_saved_min');
+			expect(workflow2SuccessInsights).toBeTruthy();
+			expect(workflow2SuccessInsights!.value).toBe(7);
 			expect(runtimeMsEvents).toHaveLength(2);
 
 			// The last 10 minutes of the first hour
@@ -298,8 +316,8 @@ describe('compaction', () => {
 		test('works with data in the compacted table', async () => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsRawRepository = Container.get(InsightsRawRepository);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsRawRepository = Container.get(DataSource).getRepository(InsightsRaw);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 
 			const project = await createTeamProject();
 			const workflow = await createWorkflow({}, project);
@@ -341,8 +359,8 @@ describe('compaction', () => {
 		test('works with data bigger than the batch size', async () => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsRawRepository = Container.get(InsightsRawRepository);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsRawRepository = Container.get(DataSource).getRepository(InsightsRaw);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 
 			const project = await createTeamProject();
 			const workflow = await createWorkflow({}, project);
@@ -377,7 +395,6 @@ describe('compaction', () => {
 			const logger = mock<Logger>({ scoped: vi.fn().mockReturnThis() });
 			const insightsCompactionService = new InsightsCompactionService(
 				mock<InsightsByPeriodRepository>(),
-				mock<InsightsRawRepository>(),
 				mock<InsightsConfig>({
 					compactionBatchSize: 2,
 					compactionBatchDelayMilliseconds: 0,
@@ -629,7 +646,7 @@ describe('compaction', () => {
 				compactionBatchDelayMilliseconds: 0,
 			});
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsRawRepository = Container.get(InsightsRawRepository);
+			const insightsRawRepository = Container.get(DataSource).getRepository(InsightsRaw);
 			const project = await createTeamProject();
 			const workflow = await createWorkflow({}, project);
 			const timestamp = DateTime.utc(2000, 1, 1, 0, 0);
@@ -659,6 +676,42 @@ describe('compaction', () => {
 			// ASSERT
 			await expectRawCount(0);
 			await expect(getCompactedTotal('hour')).resolves.toBe(4);
+		});
+
+		test('processes earlier timestamps before later timestamps regardless of id order across limited runs', async () => {
+			// ARRANGE
+			overrideCompactionConfig({
+				compactionBatchSize: 1,
+				compactionMaxBatchesPerRun: 1,
+				compactionMaxRuntimeSeconds: 0,
+				compactionBatchDelayMilliseconds: 0,
+			});
+			const insightsCompactionService = Container.get(InsightsCompactionService);
+			const insightsRawRepository = Container.get(DataSource).getRepository(InsightsRaw);
+			const project = await createTeamProject();
+			const workflow = await createWorkflow({}, project);
+
+			const laterEvent = await createRawInsightsEvent(workflow, {
+				type: 'success',
+				value: 1,
+				timestamp: DateTime.utc(2000, 1, 1, 2, 0),
+			});
+			const earlierEvent = await createRawInsightsEvent(workflow, {
+				type: 'success',
+				value: 2,
+				timestamp: DateTime.utc(2000, 1, 1, 1, 0),
+			});
+
+			const controller = new AbortController();
+
+			// ACT
+			await insightsCompactionService.compactInsights(controller.signal);
+
+			// ASSERT
+			const remainingAfterFirstRun = await insightsRawRepository.find({ order: { id: 'ASC' } });
+			expect(remainingAfterFirstRun.map((event) => event.id)).toEqual([laterEvent.id]);
+			expect(earlierEvent.id).toBeGreaterThan(laterEvent.id);
+			await expect(getCompactedTotal('hour')).resolves.toBe(2);
 		});
 	});
 
@@ -693,7 +746,7 @@ describe('compaction', () => {
 		])('$name', async ({ periodStarts, batches }) => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 
 			const project = await createTeamProject();
 			const workflow = await createWorkflow({}, project);
@@ -780,7 +833,7 @@ describe('compaction', () => {
 		])('$name', async ({ periodStarts, batches }) => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 
 			const project = await createTeamProject();
 			const workflow = await createWorkflow({}, project);
@@ -838,7 +891,7 @@ describe('compaction', () => {
 		test('insights by period older than the hourly to daily threshold are not compacted', async () => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 			const config = Container.get(InsightsConfig);
 
 			const project = await createTeamProject();
@@ -880,7 +933,7 @@ describe('compaction', () => {
 		test('insights by period older than the daily to weekly threshold are not compacted', async () => {
 			// ARRANGE
 			const insightsCompactionService = Container.get(InsightsCompactionService);
-			const insightsByPeriodRepository = Container.get(InsightsByPeriodRepository);
+			const insightsByPeriodRepository = Container.get(DataSource).getRepository(InsightsByPeriod);
 			const config = Container.get(InsightsConfig);
 
 			const project = await createTeamProject();
@@ -916,6 +969,107 @@ describe('compaction', () => {
 			expect(weeklyInsights[0].periodStart.toISOString()).toEqual(
 				beyondThresholdTimestamp.startOf('week').toISO(),
 			);
+		});
+	});
+
+	describe.runIf(isPostgres)('Postgres session time zone other than UTC', () => {
+		async function setSessionTimeZone(timeZone: string) {
+			expect(Container.get(GlobalConfig).database.postgresdb.poolSize).toBe(1);
+			const repository = Container.get(DataSource).getRepository(InsightsByPeriod);
+			await repository.query(`SET TIME ZONE '${timeZone}'`);
+			onTestFinished(async () => {
+				await repository.query('RESET TIME ZONE');
+			});
+		}
+
+		async function seedPeriods(periodUnit: PeriodUnit, periodStarts: string[]) {
+			const workflow = await createWorkflow({}, await createTeamProject());
+			for (const periodStart of periodStarts) {
+				await createCompactedInsightsEvent(workflow, {
+					type: 'success',
+					value: 1,
+					periodUnit,
+					periodStart: DateTime.fromISO(periodStart, { zone: 'utc' }),
+				});
+			}
+		}
+
+		async function getPeriods(periodUnit: PeriodUnit) {
+			const insights = await Container.get(DataSource)
+				.getRepository(InsightsByPeriod)
+				.find({
+					order: { periodStart: 1 },
+				});
+			return insights
+				.filter((insight) => insight.periodUnit === periodUnit)
+				.map(({ periodStart, value }) => ({ periodStart: periodStart.toISOString(), value }));
+		}
+
+		test('compactRawToHour buckets by UTC hour on a half-hour offset', async () => {
+			const workflow = await createWorkflow({}, await createTeamProject());
+			await createRawInsightsEvents(workflow, [
+				{ type: 'success', value: 1, timestamp: DateTime.utc(2000, 1, 1, 10, 15) },
+				{ type: 'success', value: 1, timestamp: DateTime.utc(2000, 1, 1, 10, 45) },
+			]);
+			await setSessionTimeZone('Asia/Kolkata');
+
+			await Container.get(InsightsCompactionService).compactRawToHour();
+
+			await expect(getPeriods('hour')).resolves.toEqual([
+				{ periodStart: '2000-01-01T10:00:00.000Z', value: 2 },
+			]);
+		});
+
+		test.each(['Asia/Tokyo', 'America/New_York'])(
+			'compactHourToDay buckets by UTC day on %s',
+			async (timeZone) => {
+				await seedPeriods('hour', [
+					'2000-01-01T23:00:00',
+					'2000-01-02T01:00:00',
+					'2000-01-02T23:00:00',
+					'2000-01-03T00:00:00',
+				]);
+				await setSessionTimeZone(timeZone);
+
+				await Container.get(InsightsCompactionService).compactHourToDay();
+
+				await expect(getPeriods('day')).resolves.toEqual([
+					{ periodStart: '2000-01-01T00:00:00.000Z', value: 1 },
+					{ periodStart: '2000-01-02T00:00:00.000Z', value: 2 },
+					{ periodStart: '2000-01-03T00:00:00.000Z', value: 1 },
+				]);
+			},
+		);
+
+		test.each(['Asia/Tokyo', 'America/New_York'])(
+			'compactDayToWeek buckets by UTC week on %s',
+			async (timeZone) => {
+				// 2000-01-02 is a Sunday, 2000-01-03 a Monday
+				await seedPeriods('day', ['2000-01-02T00:00:00', '2000-01-03T00:00:00']);
+				await setSessionTimeZone(timeZone);
+
+				await Container.get(InsightsCompactionService).compactDayToWeek();
+
+				await expect(getPeriods('week')).resolves.toEqual([
+					{ periodStart: '1999-12-27T00:00:00.000Z', value: 1 },
+					{ periodStart: '2000-01-03T00:00:00.000Z', value: 1 },
+				]);
+			},
+		);
+
+		test('compactHourToDay applies the age threshold at UTC midnight', async () => {
+			const thresholdDays = Container.get(InsightsConfig).compactionHourlyToDailyThresholdDays;
+			const threshold = DateTime.utc().startOf('day').minus({ days: thresholdDays });
+			const beforeThreshold = threshold.minus({ hours: 1 });
+			await seedPeriods('hour', [beforeThreshold.toISO(), threshold.toISO()]);
+			// UTC-12, so the session day never starts at UTC midnight
+			await setSessionTimeZone('Etc/GMT+12');
+
+			await Container.get(InsightsCompactionService).compactHourToDay();
+
+			await expect(getPeriods('hour')).resolves.toEqual([
+				{ periodStart: threshold.toISO(), value: 1 },
+			]);
 		});
 	});
 });

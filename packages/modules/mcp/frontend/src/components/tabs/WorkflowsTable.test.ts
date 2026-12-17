@@ -65,15 +65,11 @@ describe('WorkflowsTable', () => {
 	});
 
 	describe('Pagination', () => {
-		const createWorkflows = (count: number) =>
-			Array.from({ length: count }, (_, index) =>
-				createWorkflow({ id: `workflow-${index + 1}`, name: `Workflow ${index + 1}` }),
-			);
-
+		// Pagination uses the server total. One loaded row avoids unrelated cell render work.
 		it('should render pagination when total count exceeds page size', () => {
 			const { getByTestId } = createComponent({
 				props: {
-					workflows: createWorkflows(10),
+					workflows: [createWorkflow()],
 					totalCount: 11,
 					loading: false,
 				},
@@ -85,7 +81,7 @@ describe('WorkflowsTable', () => {
 		it('should emit table options when page changes', async () => {
 			const { getByTestId, emitted } = createComponent({
 				props: {
-					workflows: createWorkflows(10),
+					workflows: [createWorkflow()],
 					totalCount: 20,
 					loading: false,
 				},
@@ -112,14 +108,11 @@ describe('WorkflowsTable', () => {
 			container.querySelectorAll<HTMLElement>('tbody [role="checkbox"]');
 
 		it('should emit bulkRemoveMcpAccess with the selected workflow ids', async () => {
-			const { container, getByTestId, emitted } = createComponent({
+			const { getByRole, getByTestId, emitted } = createComponent({
 				props: { workflows: selectableWorkflows(), totalCount: 2, loading: false },
 			});
 
-			const rowCheckboxes = getRowCheckboxes(container);
-			expect(rowCheckboxes.length).toBe(2);
-
-			await userEvent.click(rowCheckboxes[0]);
+			await userEvent.click(getByRole('checkbox', { name: 'Select Workflow 1' }));
 
 			expect(getByTestId('selected-items-info')).toBeVisible();
 

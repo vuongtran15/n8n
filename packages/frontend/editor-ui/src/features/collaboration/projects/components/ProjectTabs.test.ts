@@ -100,10 +100,10 @@ describe('ProjectTabs', () => {
 		expect(getByText('Variables')).toBeInTheDocument();
 	});
 
-	it('should render the preview badge only on preview tabs', () => {
+	it('should render the preview badge only on tabs with preview metadata', () => {
 		const { getByTestId, getByText } = renderComponent({
 			props: {
-				additionalTabs: [{ label: 'Agents', value: 'agents', preview: true }],
+				additionalTabs: [{ label: 'Agents', value: 'agents', hasPreviewBadge: true }],
 			},
 		});
 
@@ -138,7 +138,12 @@ describe('ProjectTabs', () => {
 			props: {
 				pageType: 'overview',
 				additionalTabs: [
-					{ label: 'Agents', value: 'agents', preview: true, insertAfter: 'WorkflowsView' },
+					{
+						label: 'Agents',
+						value: 'agents',
+						hasPreviewBadge: true,
+						insertAfter: 'WorkflowsView',
+					},
 					{ label: 'Data tables', value: 'dataTables' },
 				],
 			},
@@ -163,5 +168,15 @@ describe('ProjectTabs', () => {
 
 		const tabValues = getTabValuesInOrder(container);
 		expect(tabValues[tabValues.length - 1]).toBe('agents');
+	});
+
+	it('hides an additional tab that is not available', () => {
+		const available = vi.fn((projectId: string | undefined) => projectId === 'other-project');
+		const { queryByText } = renderComponent({
+			props: { additionalTabs: [{ label: 'Apps', value: 'apps', available }] },
+		});
+
+		expect(queryByText('Apps')).not.toBeInTheDocument();
+		expect(available).toHaveBeenCalledWith(undefined);
 	});
 });

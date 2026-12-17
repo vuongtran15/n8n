@@ -6,6 +6,7 @@ import {
 	N8nDialogFooter,
 	N8nDialogHeader,
 	N8nDialogTitle,
+	FocusScope,
 	N8nIcon,
 	N8nIconButton,
 	N8nInlineTextEdit,
@@ -13,7 +14,6 @@ import {
 	type DialogSize,
 } from '@n8n/design-system';
 import { useI18n } from '@n8n/i18n';
-import { FocusScope } from 'reka-ui';
 import { computed, nextTick, provide, ref, useSlots, useTemplateRef } from 'vue';
 import type { ComponentPublicInstance } from 'vue';
 import { ParameterInputModalContextKey } from '@/app/constants/injectionKeys';
@@ -29,10 +29,24 @@ const props = withDefaults(
 		showBack?: boolean;
 		showFooter?: boolean;
 		showCancel?: boolean;
+		/** Text of the Cancel button. Defaults to "Cancel". */
+		cancelLabel?: string;
+		/** Draws a line under the header, for a body whose columns start at the top edge. */
+		headerDivider?: boolean;
+		/** Warning colors the divider over the body, to match a warning strip at the top of it. */
+		headerDividerTone?: 'default' | 'warning';
+		/** Subtle colors the body and its notices, without a divider above the footer, for read-only content. */
+		bodyTone?: 'default' | 'subtle';
+		/** Baseline aligns a text suffix with the title. Center suits a control, such as a menu. */
+		titleSuffixAlign?: 'center' | 'baseline';
+		/** A CSS length. A taller body scrolls. */
+		bodyMaxHeight?: string;
 		bodyScrollable?: boolean;
 		bodyFlush?: boolean;
-		/** Pin the body height so the dialog does not resize between steps. Short modals leave it off. */
+		/** Keep the dialog height stable between steps when requested. */
 		stableHeight?: boolean;
+		/** A fixed size from the window, so the dialog never resizes when its content changes. */
+		fixedSize?: boolean;
 		busy?: boolean;
 		size?: DialogSize;
 		stacked?: boolean;
@@ -47,9 +61,16 @@ const props = withDefaults(
 		showBack: false,
 		showFooter: undefined,
 		showCancel: true,
+		cancelLabel: undefined,
+		headerDivider: false,
+		headerDividerTone: 'default',
+		bodyTone: 'default',
+		titleSuffixAlign: 'center',
+		bodyMaxHeight: undefined,
 		bodyScrollable: true,
 		bodyFlush: false,
 		stableHeight: false,
+		fixedSize: false,
 		busy: false,
 		size: '2xlarge',
 		stacked: false,
@@ -63,12 +84,13 @@ const emit = defineEmits<{
 	'update:title': [value: string];
 	back: [];
 	interactOutside: [event: Event];
+	/** Emitted after the dialog closes. Prevent it to move focus somewhere else than the opener. */
+	closeAutoFocus: [event: Event];
 }>();
 
 const slots = useSlots();
 const i18n = useI18n();
 const bodyRoot = useTemplateRef<ComponentPublicInstance>('bodyRoot');
-const titleEdit = useTemplateRef<InstanceType<typeof N8nInlineTextEdit>>('titleEdit');
 
 function bodyElement(): HTMLElement | null {
 	const element = bodyRoot.value?.$el;
@@ -111,13 +133,6 @@ function onInteractOutside(event: Event) {
 const bodyAutofocusSelector =
 	'[data-agent-modal-autofocus], input:not([type="hidden"]):not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), select:not([disabled]), [contenteditable="true"]';
 
-/** Puts the editable title in edit mode. */
-function focusTitle() {
-	titleEdit.value?.forceFocus();
-}
-
-defineExpose({ focusTitle });
-
 function onOpenAutoFocus(event: Event) {
 	const body =
 		bodyElement() ?? document.querySelector<HTMLElement>('[data-testid="agent-modal-body"]');
@@ -145,14 +160,22 @@ function onOpenAutoFocus(event: Event) {
 			props.disableOutsidePointerEvents && parameterDialogs.size === 0
 		"
 		:show-close-button="!dismissalBlocked"
-		:container-class="$style.dialog"
+		:container-class="props.fixedSize ? `${$style.dialog} ${$style.dialogFixed}` : $style.dialog"
 		@escape-key-down="onEscapeKeyDown"
 		@interact-outside="onInteractOutside"
 		@open-auto-focus="onOpenAutoFocus"
+		@close-auto-focus="emit('closeAutoFocus', $event)"
 		@update:open="onOpenChange"
 	>
-		<N8nDialogHeader :class="$style.header">
-			<div :class="$style.headerContent">
+		<N8nDialogHeader
+			:class="[$style.header, props.headerDivider && !props.fixedSize && $style.headerDivider]"
+		>
+			<div
+				:class="[
+					$style.headerContent,
+					props.titleSuffixAlign === 'baseline' && $style.headerContentBaseline,
+				]"
+			>
 				<N8nIconButton
 					v-if="props.showBack"
 					icon="arrow-left"
@@ -170,10 +193,9 @@ function onOpenAutoFocus(event: Event) {
 				</div>
 
 				<N8nDialogTitle as-child>
-					<div :class="$style.titleGroup">
+					<div :class="[$style.titleGroup, $slots.titleSuffix && $style.titleGroupWithSuffix]">
 						<N8nInlineTextEdit
 							v-if="props.editableTitle"
-							ref="titleEdit"
 							:model-value="props.title"
 							:max-length="props.titleMaxLength"
 							:max-width="'100%'"
@@ -193,6 +215,10 @@ function onOpenAutoFocus(event: Event) {
 					</div>
 				</N8nDialogTitle>
 
+				<div v-if="$slots.titleSuffix" :class="$style.titleSuffix">
+					<slot name="titleSuffix" />
+				</div>
+
 				<div v-if="$slots.headerActions" :class="$style.headerActions">
 					<slot name="headerActions" />
 				</div>
@@ -207,41 +233,81 @@ function onOpenAutoFocus(event: Event) {
 			</N8nText>
 		</N8nDialogHeader>
 
-		<N8nDialogBody
-			ref="bodyRoot"
-			:class="[$style.body, props.stableHeight && $style.bodyStableHeight]"
-			:data-flush="props.bodyFlush ? 'true' : undefined"
-			:data-scrollable="props.bodyScrollable ? 'true' : 'false'"
-			data-testid="agent-modal-body"
+		<!-- Notices about the whole body stay in view while the body scrolls. -->
+		<div
+			v-if="$slots.headerNotice"
+			:class="[$style.headerNotice, props.bodyTone === 'subtle' && $style.headerNoticeSubtle]"
 		>
-			<FocusScope v-if="!trapFocus" as-child @mount-auto-focus.prevent @unmount-auto-focus.prevent>
-				<span hidden aria-hidden="true" />
-			</FocusScope>
-			<slot />
-		</N8nDialogBody>
+			<slot name="headerNotice" />
+		</div>
 
-		<N8nDialogFooter v-if="hasFooter" :class="$style.footer">
-			<slot name="footer">
-				<div :class="$style.footerLayout">
-					<div :class="$style.footerLeft">
-						<slot name="footerLeft" />
-					</div>
-					<div :class="$style.footerActions" data-testid="agent-modal-footer-actions">
-						<slot name="footerBeforeCancel" />
-						<N8nButton
-							v-if="props.showCancel"
-							variant="outline"
-							:disabled="dismissalBlocked"
-							data-testid="agent-modal-cancel"
-							@click="close"
-						>
-							{{ i18n.baseText('generic.cancel') }}
-						</N8nButton>
-						<slot name="footerActions" />
-					</div>
+		<!-- A fixed dialog keeps the split layout, so the panel can slide in and out. -->
+		<!-- A fixed dialog draws the divider over each column, so the body and the panel can differ. -->
+		<div
+			:class="[
+				$style.split,
+				($slots.sidePanel || props.fixedSize) && $style.splitWithPanel,
+				props.headerDivider && props.fixedSize && $style.splitDivided,
+				props.headerDividerTone === 'warning' && $style.dividerWarning,
+			]"
+		>
+			<div :class="$style.main">
+				<N8nDialogBody
+					ref="bodyRoot"
+					:class="[
+						$style.body,
+						props.stableHeight && $style.bodyStableHeight,
+						props.bodyTone === 'subtle' && $style.bodySubtle,
+						props.bodyTone === 'subtle' && $slots.headerNotice && $style.bodySubtleUnderNotice,
+					]"
+					:style="props.bodyMaxHeight ? { maxHeight: props.bodyMaxHeight } : undefined"
+					:data-flush="props.bodyFlush ? 'true' : undefined"
+					:data-scrollable="props.bodyScrollable ? 'true' : 'false'"
+					data-testid="agent-modal-body"
+				>
+					<FocusScope
+						v-if="!trapFocus"
+						as-child
+						@mount-auto-focus.prevent
+						@unmount-auto-focus.prevent
+					>
+						<span hidden aria-hidden="true" />
+					</FocusScope>
+					<slot />
+				</N8nDialogBody>
+
+				<N8nDialogFooter
+					v-if="hasFooter"
+					:class="[$style.footer, props.bodyTone === 'subtle' && $style.footerSubtle]"
+				>
+					<slot name="footer">
+						<div :class="$style.footerLayout">
+							<div :class="$style.footerLeft">
+								<slot name="footerLeft" />
+							</div>
+							<div :class="$style.footerActions" data-testid="agent-modal-footer-actions">
+								<slot name="footerBeforeCancel" />
+								<N8nButton
+									v-if="props.showCancel"
+									variant="outline"
+									:disabled="dismissalBlocked"
+									data-testid="agent-modal-cancel"
+									@click="close"
+								>
+									{{ props.cancelLabel ?? i18n.baseText('generic.cancel') }}
+								</N8nButton>
+								<slot name="footerActions" />
+							</div>
+						</div>
+					</slot>
+				</N8nDialogFooter>
+			</div>
+			<aside v-if="$slots.sidePanel" :class="$style.sidePanel" data-testid="agent-modal-side-panel">
+				<div :class="$style.sidePanelScroll">
+					<slot name="sidePanel" />
 				</div>
-			</slot>
-		</N8nDialogFooter>
+			</aside>
+		</div>
 	</N8nDialog>
 </template>
 
@@ -249,11 +315,18 @@ function onOpenAutoFocus(event: Event) {
 @use '@n8n/design-system/css/mixins/mixins' as scrollbar-mixins;
 
 [role='dialog'].dialog {
+	--agent-modal--viewport-gap: var(--spacing--3xl);
 	--n8n-dialog-region--padding: 0;
 	--n8n-dialog-close--inset-block-start: calc(
 		var(--spacing--md) + (var(--n8n-dialog-title--line) - var(--n8n-dialog-close--size)) / 2
 	);
 	--n8n-dialog-close--inset-inline-end: var(--spacing--lg);
+	/* One step darker than the dialog surface, in light and dark mode. */
+	--agent-modal--subtle-background: light-dark(
+		var(--background--subtle),
+		var(--background--surface)
+	);
+	max-height: calc(100dvh - var(--agent-modal--viewport-gap) * 2);
 }
 
 .header {
@@ -263,6 +336,21 @@ function onOpenAutoFocus(event: Event) {
 	padding-inline-end: calc(
 		var(--spacing--lg) + var(--n8n-dialog-close--size, var(--spacing--lg)) + var(--spacing--xs)
 	);
+}
+
+.headerDivider {
+	border-bottom: var(--border);
+}
+
+.splitDivided {
+	> .main,
+	.sidePanel {
+		border-top: var(--border);
+	}
+
+	&.dividerWarning > .main {
+		border-top-color: var(--callout--border-color--warning);
+	}
 }
 
 .titleError {
@@ -279,6 +367,25 @@ function onOpenAutoFocus(event: Event) {
 	gap: var(--spacing--2xs);
 	width: 100%;
 	min-width: 0;
+}
+
+.headerContentBaseline {
+	align-items: baseline;
+}
+
+.headerNotice {
+	display: flex;
+	flex-direction: column;
+	flex-shrink: 0;
+	gap: var(--spacing--xs);
+	padding: 0 var(--spacing--lg) var(--spacing--md);
+}
+
+/* The tint joins the body. The body adds no top padding under the notices,
+   so the notices have the same space above and below. */
+.headerNoticeSubtle {
+	padding-block: var(--spacing--xs);
+	background-color: var(--agent-modal--subtle-background);
 }
 
 .backButton {
@@ -302,6 +409,17 @@ function onOpenAutoFocus(event: Event) {
 	&:focus-within .editIcon {
 		opacity: 1;
 	}
+}
+
+/* Keeps the suffix beside the title instead of at the far end of the header. */
+.titleGroupWithSuffix {
+	flex: 0 1 auto;
+}
+
+.titleSuffix {
+	display: flex;
+	flex-shrink: 0;
+	align-items: center;
 }
 
 .title {
@@ -331,9 +449,79 @@ function onOpenAutoFocus(event: Event) {
 	margin-left: auto;
 }
 
+/* The size of the window less a margin, whatever the content. The body and the side panel scroll. */
+[role='dialog'].dialogFixed {
+	width: min(72rem, calc(100dvw - var(--spacing--lg) * 2));
+	height: calc(100dvh - var(--agent-modal--viewport-gap) * 2);
+	max-width: none;
+
+	.splitWithPanel {
+		flex: 1;
+	}
+
+	.body {
+		flex: 1;
+		max-height: none;
+	}
+
+	/* The content fills the body, so a full-height column reaches the footer. */
+	.body > * {
+		display: flex;
+		flex-direction: column;
+		flex-grow: 1;
+	}
+}
+
+/* Without a side panel the wrappers add no boxes, so the layout stays as before. */
+.split,
+.main {
+	display: contents;
+}
+
+/* A side panel runs beside the body and the footer, from the header to the bottom edge. */
+.splitWithPanel {
+	display: flex;
+	min-height: 0;
+
+	> .main {
+		display: flex;
+		flex-direction: column;
+		flex: 1;
+		min-width: 0;
+		/* In a narrow window the panel goes under the body, so the body must be able to shrink. */
+		min-height: 0;
+	}
+}
+
+.sidePanel {
+	--agent-modal-side-panel--size: var(
+		--agent-modal-side-panel--width,
+		calc(var(--spacing--5xl) * 1.25)
+	);
+	position: relative;
+	flex-shrink: 0;
+	width: var(--agent-modal-side-panel--size);
+	overflow: hidden;
+	border-left: var(--border);
+}
+
+/* The panel takes the height of the body and the footer, and a long panel scrolls. */
+.sidePanelScroll {
+	position: absolute;
+	inset: 0 0 0 auto;
+	width: var(--agent-modal-side-panel--size);
+	overflow-y: auto;
+
+	@include scrollbar-mixins.scroll-bar;
+}
+
 .footer {
 	padding: var(--spacing--md) var(--spacing--lg);
 	border-top: var(--border);
+}
+
+.footerSubtle {
+	border-top: none;
 }
 
 .body {
@@ -341,7 +529,6 @@ function onOpenAutoFocus(event: Event) {
 	--agent-modal-body--padding-block-end: var(--spacing--md);
 	box-sizing: border-box;
 	min-height: 0;
-	max-height: min(70dvh, calc(var(--height--5xl) * 6));
 	overflow-y: auto;
 	scrollbar-gutter: stable;
 	padding: 0 var(--agent-modal-body--padding-inline) var(--agent-modal-body--padding-block-end);
@@ -357,6 +544,11 @@ function onOpenAutoFocus(event: Event) {
 
 .body[data-flush='true'][data-slot='dialog-body'][data-scrollable] {
 	padding: 0;
+	/* The base body moves up over the header to give room for a focus ring. A flush body has
+	   no inset to use, so a strip at its top would cover the header divider. */
+	margin-block-start: 0;
+	/* Full-width strips reach the edge, so no space is kept for a scrollbar. */
+	scrollbar-gutter: auto;
 }
 
 .body[data-scrollable='false'] {
@@ -366,6 +558,22 @@ function onOpenAutoFocus(event: Event) {
 .body[data-scrollable='true'] > * {
 	// Keep the bottom inset after scrolling past a tall form.
 	flex-shrink: 0;
+}
+
+/* The tint starts under the header, so the body keeps no overlap for a focus ring. */
+.body[data-slot='dialog-body'].bodySubtle {
+	margin-block-start: 0;
+	padding-block-start: var(--spacing--md);
+	background-color: var(--agent-modal--subtle-background);
+
+	&:last-child {
+		border-end-start-radius: var(--radius--lg);
+		border-end-end-radius: var(--radius--lg);
+	}
+}
+
+.body[data-slot='dialog-body'].bodySubtleUnderNotice {
+	padding-block-start: 0;
 }
 
 .bodyStableHeight {
@@ -395,12 +603,36 @@ function onOpenAutoFocus(event: Event) {
 	margin-left: auto;
 }
 
+/* A narrow window has no room beside the body, so the side panel goes under it. */
+@media (max-width: 768px) {
+	.splitWithPanel {
+		flex-direction: column;
+	}
+
+	.sidePanel {
+		width: auto;
+		border-left: none;
+		border-top: var(--border);
+	}
+
+	/* The body and the panel share the height of the window. */
+	.splitWithPanel .body {
+		max-height: 40dvh;
+	}
+
+	.sidePanelScroll {
+		position: static;
+		max-height: 30dvh;
+	}
+}
+
 @media (max-width: 480px) {
 	.body {
 		--agent-modal-body--padding-inline: var(--spacing--md);
 	}
 
 	[role='dialog'].dialog {
+		--agent-modal--viewport-gap: var(--spacing--md);
 		--n8n-dialog-close--inset-inline-end: var(--spacing--md);
 	}
 
@@ -411,7 +643,8 @@ function onOpenAutoFocus(event: Event) {
 		);
 	}
 
-	.footer {
+	.footer,
+	.headerNotice {
 		padding-inline: var(--spacing--md);
 	}
 
@@ -424,7 +657,7 @@ function onOpenAutoFocus(event: Event) {
 	.footerActions {
 		width: 100%;
 
-		button {
+		button:not([role='checkbox']) {
 			flex: 1;
 		}
 	}

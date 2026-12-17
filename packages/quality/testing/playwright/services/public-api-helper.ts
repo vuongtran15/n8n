@@ -111,10 +111,51 @@ export class PublicApiHelper {
 		return await this.api.request.get(`/api/v1/executions/${executionId}`, { headers, params });
 	}
 
+	async sendWithApiKey<T>(
+		apiKey: string,
+		method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+		path: string,
+		data?: object,
+	): Promise<T> {
+		const response: APIResponse = await this.api.request.fetch(path, {
+			method,
+			headers: { 'X-N8N-API-KEY': apiKey },
+			data,
+		});
+		if (!response.ok()) {
+			throw new TestError(
+				`${method} ${path} failed (${response.status()}): ${await response.text()}`,
+			);
+		}
+		// DELETE returns 204 without a body.
+		return response.status() === 204 ? (undefined as T) : ((await response.json()) as T);
+	}
+
 	/** GET /api/v1/workflows with the given API key. Returns the raw response. */
 	async listWorkflowsRaw(apiKey: string): Promise<APIResponse> {
 		return await this.api.request.get('/api/v1/workflows', {
 			headers: { 'X-N8N-API-KEY': apiKey },
+		});
+	}
+
+	/** GET /api/v1/workflows with a bearer token, or with no credential. Returns the raw response. */
+	async listWorkflowsWithBearerRaw(token?: string): Promise<APIResponse> {
+		return await this.api.request.get('/api/v1/workflows', {
+			headers: token ? { Authorization: `Bearer ${token}` } : {},
+		});
+	}
+
+	/** Calls a Public API route with a bearer token. Returns the raw response. */
+	async sendWithBearerRaw(
+		token: string,
+		method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+		path: string,
+		data?: object,
+	): Promise<APIResponse> {
+		return await this.api.request.fetch(path, {
+			method,
+			headers: { Authorization: `Bearer ${token}` },
+			data,
 		});
 	}
 

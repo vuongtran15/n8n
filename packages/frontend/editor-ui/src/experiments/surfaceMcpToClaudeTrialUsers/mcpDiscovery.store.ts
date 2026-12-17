@@ -53,7 +53,7 @@ export const useMcpDiscoveryStore = defineStore(STORES.EXPERIMENT_MCP_DISCOVERY,
 	watch(
 		currentVariant,
 		(variant) => {
-			posthog.setMcpDiscoveryEligible(variant !== undefined);
+			posthog.setExperimentEligible(MCP_DISCOVERY_EXPERIMENT.name, variant !== undefined);
 			if (!variant || exposedVariants.has(variant)) return;
 			exposedVariants.add(variant);
 			const concurrentExperiments: Record<string, string> = {};
@@ -80,7 +80,7 @@ export const useMcpDiscoveryStore = defineStore(STORES.EXPERIMENT_MCP_DISCOVERY,
 		exposedVariants.clear();
 		pickedClaude = undefined;
 		viewed.clear();
-		posthog.setMcpDiscoveryEligible(false);
+		posthog.setExperimentEligible(MCP_DISCOVERY_EXPERIMENT.name, false);
 	}
 
 	async function refresh() {

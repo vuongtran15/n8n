@@ -5,7 +5,8 @@ import { OnLeaderTakeover } from '@n8n/decorators';
 import { Service } from '@n8n/di';
 import { In, Not } from '@n8n/typeorm';
 import { ensureError } from '@n8n/utils/errors/ensure-error';
-import { UnexpectedError, jsonParse } from 'n8n-workflow';
+import { jsonParse } from 'n8n-workflow';
+import { UnexpectedError } from '@n8n/errors';
 import type { KeyObject } from 'node:crypto';
 import { createHash, createPublicKey } from 'node:crypto';
 import { z } from 'zod';
@@ -115,7 +116,7 @@ export class TrustedKeyService {
 	 * key material has not changed.
 	 */
 	async getByKidAndIss(kid: string, issuer: string): Promise<ResolvedTrustedKey | undefined> {
-		const entities = await this.trustedKeyRepository.findAllByKid(kid);
+		const entities = await this.trustedKeyRepository.findAllByKid(kid, {});
 		if (entities.length === 0) return undefined;
 
 		for (const entity of entities) {
@@ -167,7 +168,7 @@ export class TrustedKeyService {
 	 * @throws When the source does not exist or its keys cannot be resolved.
 	 */
 	async refreshSource(sourceId: string): Promise<void> {
-		const source = await this.trustedKeySourceRepository.findOneBy({ id: sourceId });
+		const source = await this.trustedKeySourceRepository.findById(sourceId, {});
 		if (!source) {
 			throw new UnexpectedError(`Trusted key source not found: ${sourceId}`);
 		}
@@ -175,11 +176,11 @@ export class TrustedKeyService {
 	}
 
 	async listAll(): Promise<TrustedKeyEntity[]> {
-		return await this.trustedKeyRepository.find();
+		return await this.trustedKeyRepository.findAll({});
 	}
 
 	async listSources(): Promise<TrustedKeySourceEntity[]> {
-		return await this.trustedKeySourceRepository.find();
+		return await this.trustedKeySourceRepository.findAll({});
 	}
 
 	// ─── Private: config parsing ───────────────────────────────────────
@@ -299,7 +300,7 @@ export class TrustedKeyService {
 	 */
 	private async refreshAllSources(): Promise<void> {
 		try {
-			const sources = await this.trustedKeySourceRepository.find();
+			const sources = await this.trustedKeySourceRepository.findAll({});
 			for (const source of sources) {
 				try {
 					await this.refreshSourceInternal(source);
@@ -325,7 +326,7 @@ export class TrustedKeyService {
 	async refreshDueSources(signal: AbortSignal): Promise<void> {
 		this.logger.debug('Refreshing due sources');
 		// A source that failed has the newest `updatedAt`, so the next run tries it last.
-		const sources = await this.trustedKeySourceRepository.find({ order: { updatedAt: 'ASC' } });
+		const sources = await this.trustedKeySourceRepository.findAllLeastRecentlyUpdated({});
 		const now = Date.now();
 		for (const source of sources) {
 			if (signal.aborted) return;
@@ -377,10 +378,7 @@ export class TrustedKeyService {
 		} catch (error) {
 			const failure = ensureError(error);
 			// Written after the rollback: an aborted Postgres transaction rejects every later statement.
-			await this.trustedKeySourceRepository.update(source.id, {
-				status: 'error',
-				lastError: failure.message,
-			});
+			await this.trustedKeySourceRepository.recordError(source.id, failure.message, {});
 			throw failure;
 		}
 	}

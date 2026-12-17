@@ -1,27 +1,42 @@
 <script setup lang="ts">
 import type { SelfHealingConfigurationDto } from '@n8n/api-types';
 import {
-	N8nActionToggle,
+	N8nActionDropdown,
 	N8nAvatar,
 	N8nButton,
-	N8nDataTableServer,
+	N8nEmptyState,
+	N8nEnterpriseReadinessBadge,
 	N8nIconButton,
+	N8nPreviewBadge,
 	N8nSwitch,
 	N8nText,
 	N8nTimeAgo,
+	type ActionDropdownItem,
+} from '@n8n/design-system';
+import {
+	N8nDataTableServer,
+	N8nLoading,
 	useMessage,
 	type TableHeader,
-} from '@n8n/design-system';
+} from '@n8n/design-system/legacy';
 import { useToast } from '@n8n/composables/useToast';
 import { useI18n } from '@n8n/i18n';
-import { SELF_HEALING_CONFIGURATION_VIEW } from '@n8n/frontend-constants/self-healing';
+import {
+	PERSONAL_SELF_HEALING_CONFIGURATION_VIEW,
+	SELF_HEALING_CONFIGURATION_VIEW,
+	type SelfHealingLocation,
+} from '@n8n/frontend-constants/self-healing';
 import { useRootStore } from '@n8n/stores/useRootStore';
 import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { useSelfHealingStore } from '../self-healing.store';
+import ProjectMembersIcon from './ProjectMembersIcon.vue';
 
-const props = defineProps<{ projectId: string }>();
+const props = withDefaults(defineProps<{ projectId: string; variant?: SelfHealingLocation }>(), {
+	variant: 'projectSettings',
+});
+const isPersonalTab = computed(() => props.variant === 'personalTab');
 const store = useSelfHealingStore();
 const rootStore = useRootStore();
 const i18n = useI18n();
@@ -44,12 +59,16 @@ const headers = computed<Array<TableHeader<SelfHealingConfigurationDto>>>(() => 
 		width: 240,
 		disableSort: true,
 	},
-	{
-		title: i18n.baseText('selfHealing.config.peopleToNotify'),
-		key: 'reviewerIds',
-		width: 200,
-		disableSort: true,
-	},
+	...(isPersonalTab.value
+		? []
+		: [
+				{
+					title: i18n.baseText('selfHealing.config.peopleToNotify'),
+					key: 'reviewerIds' as const,
+					width: 200,
+					disableSort: true,
+				},
+			]),
 	{
 		title: i18n.baseText('selfHealing.config.lastActivity'),
 		key: 'lastActivity',
@@ -64,19 +83,50 @@ const headers = computed<Array<TableHeader<SelfHealingConfigurationDto>>>(() => 
 	},
 	{ title: '', key: 'actions', align: 'end', width: 46, disableSort: true, value: () => undefined },
 ]);
-const configActions = computed(() => [
-	{ label: i18n.baseText('generic.edit'), value: 'edit' },
-	{ label: i18n.baseText('generic.delete'), value: 'delete', destructive: true },
+const configActions = computed<Array<ActionDropdownItem<string>>>(() => [
+	{ label: i18n.baseText('generic.edit'), id: 'edit' },
+	{ label: i18n.baseText('generic.delete'), id: 'delete', variant: 'destructive' },
 ]);
 const reviewersById = computed(
 	() =>
 		new Map(store.options[props.projectId]?.reviewers.map((reviewer) => [reviewer.id, reviewer])),
 );
+const project = computed(() => store.options[props.projectId]?.project);
+const projectMembersLabel = computed(() =>
+	i18n.baseText('selfHealing.config.projectMembers', {
+		interpolate: { project: project.value?.name ?? '' },
+	}),
+);
+
+const workflowNamesById = computed(
+	() =>
+		new Map(
+			store.options[props.projectId]?.workflows.map((workflow) => [workflow.id, workflow.name]),
+		),
+);
+
+// Selected-workflow configurations take precedence, so an all-scope one covers only the rest.
+const hasSelectedWorkflowConfiguration = computed(() =>
+	configurations.value.some(
+		({ scope, workflowIds }) => scope === 'selected' && workflowIds.length > 0,
+	),
+);
 
 function scopeLabel(configuration: SelfHealingConfigurationDto) {
 	if (configuration.scope === 'all') {
-		return i18n.baseText('selfHealing.config.all');
+		return i18n.baseText(
+			hasSelectedWorkflowConfiguration.value
+				? 'selfHealing.config.allOther'
+				: 'selfHealing.config.all',
+		);
 	}
+
+	const [onlyWorkflowId] = configuration.workflowIds;
+	const onlyWorkflowName =
+		configuration.workflowIds.length === 1
+			? workflowNamesById.value.get(onlyWorkflowId)
+			: undefined;
+	if (onlyWorkflowName) return onlyWorkflowName;
 
 	return i18n.baseText('selfHealing.config.selectedCount', {
 		adjustToNumber: configuration.workflowIds.length,
@@ -106,7 +156,9 @@ watch(() => props.projectId, load, { immediate: true });
 
 function edit(id: number | 'new') {
 	void router.push({
-		name: SELF_HEALING_CONFIGURATION_VIEW,
+		name: isPersonalTab.value
+			? PERSONAL_SELF_HEALING_CONFIGURATION_VIEW
+			: SELF_HEALING_CONFIGURATION_VIEW,
 		params: { projectId: props.projectId, configurationId: String(id) },
 	});
 }
@@ -166,14 +218,39 @@ async function onAction(configuration: SelfHealingConfigurationDto, action: stri
 </script>
 
 <template>
-	<fieldset id="self-healing" ref="sectionRef" data-test-id="project-self-healing">
-		<h3>
+	<component
+		:is="isPersonalTab ? 'div' : 'fieldset'"
+		id="self-healing"
+		ref="sectionRef"
+		:class="{ [$style.personalTab]: isPersonalTab }"
+		data-test-id="project-self-healing"
+	>
+		<!-- The personal tab shows the Preview badge on the tab itself. -->
+		<h3 v-if="!isPersonalTab" :class="$style.heading">
 			<label>{{ i18n.baseText('selfHealing.config.heading') }}</label>
+			<N8nPreviewBadge size="xsmall" data-test-id="self-healing-preview-badge" />
+			<N8nEnterpriseReadinessBadge
+				size="xsmall"
+				data-test-id="self-healing-enterprise-readiness-badge"
+			/>
 		</h3>
-		<p v-if="loading">{{ i18n.baseText('selfHealing.config.loading') }}</p>
+		<slot v-if="isPersonalTab && loading" name="loading" />
 		<N8nButton v-else-if="failed" type="button" variant="outline" @click="load">{{
 			i18n.baseText('selfHealing.config.retry')
 		}}</N8nButton>
+		<N8nLoading
+			v-else-if="loading && !configurations.length"
+			:class="$style.loadingLine"
+			data-test-id="self-healing-config-loading"
+		/>
+		<N8nEmptyState
+			v-else-if="!configurations.length && isPersonalTab"
+			:icon="{ type: 'icon', value: 'life-buoy' }"
+			:heading="i18n.baseText('selfHealing.config.emptyHeading')"
+			:description="i18n.baseText('selfHealing.config.emptyDescription')"
+			:button-text="i18n.baseText('selfHealing.config.create')"
+			@click:button="edit('new')"
+		/>
 		<N8nText
 			v-else-if="!configurations.length"
 			size="small"
@@ -183,6 +260,7 @@ async function onAction(configuration: SelfHealingConfigurationDto, action: stri
 		>
 		<div v-else :class="$style.table">
 			<N8nDataTableServer
+				:loading="loading"
 				:items-per-page="configurations.length"
 				:headers="headers"
 				:items="configurations"
@@ -190,12 +268,31 @@ async function onAction(configuration: SelfHealingConfigurationDto, action: stri
 				:page-sizes="[configurations.length + 1]"
 			>
 				<template #[`item.scope`]="{ item }">
-					<N8nText size="medium" color="text-dark" data-test-id="self-healing-configuration-row">{{
-						scopeLabel(item)
-					}}</N8nText>
+					<N8nText
+						size="medium"
+						color="text-dark"
+						:class="$style.scope"
+						:title="scopeLabel(item)"
+						data-test-id="self-healing-configuration-row"
+						>{{ scopeLabel(item) }}</N8nText
+					>
 				</template>
 				<template #[`item.reviewerIds`]="{ item }">
 					<div :class="$style.people">
+						<div
+							v-if="item.includeAllProjectMembers"
+							:class="$style.person"
+							data-test-id="self-healing-project-members"
+						>
+							<ProjectMembersIcon :icon="project?.icon" size="xsmall" />
+							<N8nText
+								size="medium"
+								color="text-dark"
+								:class="$style.personName"
+								:title="projectMembersLabel"
+								>{{ projectMembersLabel }}</N8nText
+							>
+						</div>
 						<div v-for="id in item.reviewerIds" :key="id" :class="$style.person">
 							<N8nAvatar
 								:first-name="reviewersById.get(id)?.firstName"
@@ -232,25 +329,30 @@ async function onAction(configuration: SelfHealingConfigurationDto, action: stri
 					/>
 				</template>
 				<template #[`item.actions`]="{ item }">
-					<N8nActionToggle
-						:actions="configActions"
-						placement="bottom"
-						:disabled="isUpdating"
-						data-test-id="self-healing-config-actions"
-						@action="onAction(item, $event)"
-					>
-						<N8nIconButton
-							icon="ellipsis"
-							variant="ghost"
-							size="small"
+					<span data-test-id="self-healing-config-actions">
+						<N8nActionDropdown
+							:items="configActions"
+							placement="bottom"
 							:disabled="isUpdating"
-							:aria-label="i18n.baseText('selfHealing.config.actions')"
-						/>
-					</N8nActionToggle>
+							@select="onAction(item, $event)"
+						>
+							<template #activator>
+								<N8nIconButton
+									icon="ellipsis-12"
+									icon-size="small"
+									variant="ghost"
+									size="small"
+									:disabled="isUpdating"
+									:aria-label="i18n.baseText('selfHealing.config.actions')"
+								/>
+							</template>
+						</N8nActionDropdown>
+					</span>
 				</template>
 			</N8nDataTableServer>
 		</div>
 		<N8nButton
+			v-if="!isPersonalTab"
 			variant="outline"
 			size="large"
 			icon="plus"
@@ -259,10 +361,21 @@ async function onAction(configuration: SelfHealingConfigurationDto, action: stri
 			@click="edit('new')"
 			>{{ i18n.baseText('selfHealing.config.create') }}</N8nButton
 		>
-	</fieldset>
+	</component>
 </template>
 
 <style module lang="scss">
+.personalTab {
+	min-width: 0;
+}
+
+.heading {
+	display: flex;
+	/* The label has a bottom margin, so the badges align with its text. */
+	align-items: baseline;
+	gap: var(--spacing--2xs);
+}
+
 .table {
 	margin-bottom: var(--spacing--sm);
 
@@ -285,7 +398,9 @@ async function onAction(configuration: SelfHealingConfigurationDto, action: stri
 	min-width: 0;
 }
 
+.scope,
 .personName {
+	display: block;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
@@ -294,5 +409,15 @@ async function onAction(configuration: SelfHealingConfigurationDto, action: stri
 .empty {
 	display: block;
 	margin-bottom: var(--spacing--sm);
+}
+
+.loadingLine {
+	max-width: 50%;
+	margin-bottom: var(--spacing--sm);
+
+	:global(.el-skeleton__p) {
+		display: block;
+		margin-top: 0;
+	}
 }
 </style>

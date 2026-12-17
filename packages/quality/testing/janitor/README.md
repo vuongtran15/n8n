@@ -167,25 +167,19 @@ janitor rules --verbose
 
 The JSON output is useful for AI agents that need to understand the rules before writing code.
 
-### Test Discovery & Orchestration
+### Test Discovery
 
-Discover test specs via AST analysis and distribute them across CI shards:
+Discover test specs via AST analysis:
 
 ```bash
 # Discover specs and worker requirements (JSON output)
 janitor discover
-
-# Distribute specs across shards (JSON output)
-janitor orchestrate --shards=14
-
-# Get specs for a single shard (0-indexed)
-janitor orchestrate --shards=14 --shard-index=0
-
-# Only include specs affected by git changes
-janitor orchestrate --shards=14 --impact
 ```
 
 Discovery detects `test.fixme()` and `test.skip()` via AST. It excludes fully skipped specs. It resolves worker requirements from `test.use()`.
+
+The janitor does not distribute specs across CI shards. See the
+[orchestration guide](../playwright/docs/ORCHESTRATION.md).
 
 ### Workspace-Wide CI Test Scoping
 
@@ -231,7 +225,43 @@ janitor scope
 janitor test-scoped --shard=1/2 --coverage
 ```
 
-**Bailout triggers (force ALL packages):** `pnpm-lock.yaml`, root `package.json`.
+**Turbo cache first: `test-run`.** CI test jobs call `janitor test-run`
+instead of a bare `turbo run`. It does a turbo dry run of the cacheable full
+task (for example `test:unit`) and replays every package whose result is
+cached. Every other package gets the `scope` decision above: skipped packages
+do not run, full packages run the full task (so the result is cached for the
+next push), and scoped packages run the scoped task (`test:unit:changed`). A
+package without a scoped task runs the full task. If either dry run fails or
+returns an invalid plan, run the full task with the original package filters.
+
+The full task never runs with `--only`: with it, turbo leaves dependency tasks
+out of the hash, and a change in a dependency would replay a stale result. Only
+a job with a scoped task skips packages. A job without one (backend
+integration, DB) replays or runs every package, as it did before.
+
+Give vitest its options through env vars (`VITEST_SHARD`, `VITEST_MAX_WORKERS`),
+not through arguments after `--`. Turbo hashes those arguments into every task
+of the run, so the dependency builds miss the cache and run again.
+
+Full test tasks include `CHANGED_FILES` in the cache key. For changed-file
+coverage, Janitor checks the cache separately for each package with source files
+to measure. It uses only that package's sorted source paths for the cache check
+and the full test run. If planning fails, it uses the complete change list.
+Packages without source changes use the cache warmup input (`.github/cache-warm`).
+Scoped tests always get the original file list. Full coverage and runs without
+coverage do not need a file list for the full task.
+
+```bash
+VITEST_SHARD=1/2 janitor test-run --full-task=test:unit \
+  --scoped-task=test:unit:changed --filter=n8n --only --summarize
+```
+
+**Bailout triggers (force ALL packages):** root `package.json`, `tsconfig.json`,
+`pnpm-workspace.yaml`, `turbo.json`, `vitest.workspace.ts`,
+`.github/workflows/test-unit-reusable.yml`, and
+`pnpm-lock.yaml` when `LOCKFILE_IMPACTED_PACKAGES` is empty or `ALL` (impact
+unknown). With a package list (or `NONE`), a lockfile change forces only the
+packages whose resolved dependencies changed.
 
 **Empty `CHANGED_FILES` means "no signal → run everything", not "nothing
 changed".** A `null`/empty value resolves to all packages (`affected-packages`)
@@ -242,7 +272,8 @@ joined paths would otherwise overflow the kernel's argv/env size limit and the
 test job's shell couldn't even start. Such a change set affects nearly every
 package anyway, so the full-suite fallback is both safe and correct.
 
-**Per-package bailout (force full suite):** `vitest.config.*`,
+**Per-package bailout (force full suite):** `vitest.*` configuration files
+and helpers at the package root,
 `vite.config.*` (vitest reads vite config), `package.json`, `tsconfig.*`,
 plus setup files at `<pkg>/vitest.setup.*`, `<pkg>/src/__tests__/setup.*`,
 `<pkg>/test/setup.*`, `<pkg>/test/setup-*.*`, `<pkg>/test/global-setup.*`,
@@ -268,7 +299,15 @@ scoped result never replays in a run that expects full coverage.
 
 **Turbo extra inputs:** `n8n-nodes-base#test`'s declared input
 `../cli/src/public-api/v1/**/*.yml` is honoured — a change to that yml
-marks nodes-base as affected.
+marks nodes-base as affected and runs its full suite.
+
+**Dependency changes force a full run in their dependents.** `vitest related`
+follows only the changed files inside the package. It cannot see a change in a
+workspace dependency, such as a locale file in `@n8n/i18n` that editor-ui tests
+assert on. So every package that a changed file reaches through a workspace
+dependency (or a turbo extra input) runs its full suite, also when it has its
+own changes. `dependencyAffectedPackages()` computes this list. A package with
+only its own changes stays scoped.
 
 **Ignoring a dependency edge.** A package can declare workspace dependencies
 that never affect its tests, in its `package.json`:
@@ -277,35 +316,48 @@ that never affect its tests, in its `package.json`:
 "janitor": { "ignoreDepsForScoping": ["n8n-editor-ui"] }
 ```
 
-`affectedPackages()` drops those edges from the graph, so a change in the
-ignored package no longer marks the declaring package as affected. Use it only
+`affectedPackages()` and `dependencyAffectedPackages()` drop those edges from
+the graph, so a change in the ignored package no longer marks the declaring
+package as affected. Use it only
 for dependencies the package does not import, such as a prebuilt asset bundle
 it serves as static files. `n8n` (cli) declares `n8n-editor-ui` this way: cli
 resolves the editor's `dist` directory at runtime and never imports its code.
 The field must be an array of names that the package declares as workspace
 dependencies. Anything else throws, so a typo cannot silently re-widen CI.
 
-**Global triggers force a full workspace run.** Some changes are invisible to
-a per-package import-graph walk: a lockfile / root-manifest change, or an edit
-to a universal sink (`packages/@n8n/db`, `packages/workflow`, `packages/core`)
-whose runtime coupling to downstream packages isn't expressed as a static
-import the test file can see. For these, scoping to "files in this package"
-would find nothing and emit `SKIP` on every downstream — a silent false green.
+**Global triggers force a full workspace run.** A lockfile or root-manifest
+change can affect any package, so it forces a full run everywhere. Scoping to
+"files in this package" would find nothing and emit `SKIP` on every package — a
+silent false green. The lockfile is the exception when
+`LOCKFILE_IMPACTED_PACKAGES` lists the impacted packages (see the bailout
+triggers above). When the value is empty or `ALL`, the lockfile stays a global
+trigger.
 
-The trigger list lives in one place, `core/global-triggers.ts`
-(`GLOBAL_TRIGGER_FILES` for exact filenames, `GLOBAL_TRIGGER_PREFIXES` for
-directories), and is consulted at **both** layers of the pipeline:
+**Sink packages force a full run in themselves and their dependents.** An edit
+to a sink package (`packages/@n8n/db`, `packages/workflow`, `packages/core`,
+`packages/@n8n/vitest-config`) can change behaviour that the changed files do
+not import. So the sink package and every package that depends on it, directly
+or transitively, run their full suite, even when they also have their own
+changes. The dependency rule above already covers the dependents; this rule
+adds the sink package itself. Other packages are not affected: pnpm does not hoist
+workspace packages, so a package cannot load a sink package that it does not
+declare.
 
-* `affectedPackages()` returns every package, so all jobs are listed as
+The lists live in one place, `core/global-triggers.ts` (`GLOBAL_TRIGGER_FILES`
+and `SINK_PACKAGE_PREFIXES`), and are consulted at **both** layers of the
+pipeline:
+
+* `affectedPackages()` returns every package for a global trigger, and the sink
+  package plus its dependents for a sink change, so those jobs are listed as
   affected; and
-* `computeScope()` returns `RUN_FULL` for the package, so each job actually
+* `computeScope()` returns `RUN_FULL` for those packages, so each job actually
   runs its full suite instead of skipping.
 
 Both checks are required — `affectedPackages` alone only decides which jobs are
 *listed*; without the `computeScope` check the job would still `SKIP`. The
-trade-off is over-testing on the rare PRs that touch these paths (the failure
-mode is "ran too much", never "ran nothing"). To add a new universal sink, add
-its directory prefix to `GLOBAL_TRIGGER_PREFIXES`.
+trade-off is over-testing on the PRs that touch these paths (the failure mode
+is "ran too much", never "ran nothing"). To add a sink package, add its
+directory prefix to `SINK_PACKAGE_PREFIXES`.
 
 ## Rules
 
@@ -392,6 +444,11 @@ rules: {
     severity: 'error',
     // Customize which method names indicate a standalone page
     navigationMethods: ['goto', 'navigate', 'visit', 'open'],
+    // Match the relative file path, class name, and full locator expression.
+    // Use exact patterns for teleported UI or a sibling modal footer.
+    allowPatterns: [
+      /^pages\/SettingsModal\.ts:SettingsModal: this\.page\.getByTestId\('settings-save'\)$/,
+    ],
   },
 }
 ```
@@ -994,7 +1051,7 @@ interface ImpactResult {
 
 ```bash
 pnpm install
-pnpm build
+pnpm build:test-tooling
 pnpm test
 ```
 

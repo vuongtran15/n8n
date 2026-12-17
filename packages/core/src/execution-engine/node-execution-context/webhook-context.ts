@@ -4,6 +4,7 @@ import type {
 	AINodeConnectionType,
 	CloseFunction,
 	CredentialCheckResult,
+	ExecutionAdmissionResult,
 	ICredentialDataDecryptedObject,
 	IDataObject,
 	IExecuteData,
@@ -21,9 +22,11 @@ import type {
 	N8nOAuth2FlowResult,
 	N8nOAuth2RefreshResult,
 } from 'n8n-workflow';
-import { UnexpectedError, createEmptyRunExecutionData } from 'n8n-workflow';
+import { createEmptyRunExecutionData } from 'n8n-workflow';
+import { UnexpectedError } from '@n8n/errors';
 
 import { NodeExecutionContext } from './node-execution-context';
+import { SupplyDataContext } from './supply-data-context';
 import {
 	getBinaryHelperFunctions,
 	getNodeBinaryHelperFunctions,
@@ -86,10 +89,14 @@ export class WebhookContext extends NodeExecutionContext implements IWebhookFunc
 			createDeferredPromise,
 			returnJsonArray,
 			...getRequestHelperFunctions(workflow, node, additionalData),
-			...getBinaryHelperFunctions(additionalData, workflow.id),
+			...getBinaryHelperFunctions(additionalData, workflow.id, runExecutionData),
 		};
 
-		this.nodeHelpers = getNodeBinaryHelperFunctions(this.workflow, this.additionalData);
+		this.nodeHelpers = getNodeBinaryHelperFunctions(
+			this.workflow,
+			this.additionalData,
+			runExecutionData,
+		);
 	}
 
 	async getCredentials<T extends object = ICredentialDataDecryptedObject>(type: string) {
@@ -239,6 +246,13 @@ export class WebhookContext extends NodeExecutionContext implements IWebhookFunc
 		return await this.additionalData.checkTriggerCredentialStatus();
 	}
 
+	async checkExecutionAdmission(): Promise<ExecutionAdmissionResult> {
+		if (!this.additionalData.checkExecutionAdmission) {
+			return { allowed: true };
+		}
+		return await this.additionalData.checkExecutionAdmission();
+	}
+
 	async getInputConnectionData(
 		connectionType: AINodeConnectionType,
 		itemIndex: number,
@@ -264,6 +278,7 @@ export class WebhookContext extends NodeExecutionContext implements IWebhookFunc
 
 		return await getInputConnectionData.call(
 			this,
+			SupplyDataContext,
 			this.workflow,
 			runExecutionData,
 			this.runIndex,

@@ -1,4 +1,5 @@
 import type { AgentJsonConfig, InstanceAiEvalAgentExecutionResult } from '@n8n/api-types';
+import { getModelCallContext } from '@n8n/ai-utilities/model-usage';
 import type { Logger } from '@n8n/backend-common';
 import type { AgentEvalDataset, AgentEvalDatasetRepository, User } from '@n8n/db';
 import type { Mocked } from 'vitest';
@@ -10,9 +11,12 @@ import type { InstanceWriteAccessService } from '@n8n/backend-services';
 
 import type { AgentConfigService } from '../../agents/agent-config.service';
 import type { EvalAgentExecutionService } from '../../instance-ai/eval/agent-execution.service';
-import type { DataTable } from '../../data-table/data-table.entity';
-import type { DataTableService } from '../../data-table/data-table.service';
-import { DataTableNameConflictError } from '../../data-table/errors/data-table-name-conflict.error';
+import {
+	type DataTable,
+	type DataTableService,
+	DataTableNameConflictError,
+} from '@n8n/backend-module-data-table';
+
 import { AgentEvalCaseGenerationService } from '../agent-eval-case-generation.service';
 import type { AgentEvalsFlagGate } from '../agent-evals-flag-gate';
 
@@ -63,7 +67,7 @@ const user = mock<User>({ id: 'user-1' });
 function makeConfig(over: Partial<AgentJsonConfig> = {}): AgentJsonConfig {
 	return {
 		name: 'Support Bot',
-		model: 'anthropic/claude-sonnet-4-5',
+		model: 'anthropic/claude-sonnet-5-5',
 		credential: 'cred-1',
 		instructions: 'Help customers with billing questions.',
 		tools: [{ type: 'node', name: 'lookupOrder', node: {} }],
@@ -104,7 +108,7 @@ describe('AgentEvalCaseGenerationService', () => {
 
 		generateMock.mockReset();
 		resolveModelMock.mockReset();
-		resolveModelMock.mockResolvedValue({ id: 'anthropic/claude-sonnet-4-5' });
+		resolveModelMock.mockResolvedValue({ id: 'anthropic/claude-sonnet-5-5' });
 		criteriaRunMock.mockReset();
 		criteriaRunMock.mockResolvedValue({ pass: true, reasoning: 'Satisfies the rule.' });
 
@@ -162,7 +166,7 @@ describe('AgentEvalCaseGenerationService', () => {
 	});
 
 	it('rejects an unsupported model provider', async () => {
-		agentConfigService.getConfig.mockResolvedValue(makeConfig({ model: 'ollama/llama3' }));
+		agentConfigService.getConfig.mockResolvedValue(makeConfig({ model: 'unsupported/model' }));
 
 		await expect(service.generateDraftCases(user, 'project-1', 'agent-1')).rejects.toThrow(
 			/not supported for case generation/,
@@ -717,6 +721,23 @@ describe('AgentEvalCaseGenerationService', () => {
 					expect(result).not.toHaveProperty('verdict.suggestion');
 				});
 
+				it('does not suggest when the judge gives no readable verdict', async () => {
+					criteriaRunMock.mockResolvedValue({
+						pass: false,
+						reasoning: '{"pass": tr',
+						inconclusive: true,
+					});
+
+					const result = await service.previewRun(user, 'project-1', 'agent-1');
+
+					expect(generateMock).toHaveBeenCalledTimes(1);
+					expect(result).toMatchObject({
+						status: 'completed',
+						verdict: { status: 'error', outcome: null },
+					});
+					expect(result).not.toHaveProperty('verdict.suggestion');
+				});
+
 				it('does not suggest when the case has no rule to grade against', async () => {
 					generateMock.mockReset();
 
@@ -883,6 +904,24 @@ describe('AgentEvalCaseGenerationService', () => {
 			const result = await service.previewRun(user, 'project-1', 'agent-1');
 
 			expect(result).toEqual({ status: 'failed' });
+		});
+	});
+
+	it('records the model call as an eval call of the agent', async () => {
+		let callContext: unknown;
+		generateMock.mockImplementation(async () => {
+			callContext = getModelCallContext();
+			return { structuredOutput: { cases: makeCases(6) } };
+		});
+
+		await service.generateDraftCases(user, 'project-1', 'agent-1');
+
+		expect(callContext).toEqual({
+			callerType: 'agent',
+			executionMode: 'evaluation',
+			agentId: 'agent-1',
+			projectId: 'project-1',
+			userId: 'user-1',
 		});
 	});
 });

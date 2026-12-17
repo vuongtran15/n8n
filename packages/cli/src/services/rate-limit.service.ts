@@ -8,7 +8,7 @@ import type { Request, RequestHandler } from 'express';
 import { rateLimit as expressRateLimit } from 'express-rate-limit';
 import type { Store } from 'express-rate-limit';
 import assert from 'node:assert';
-import type { ZodTypeAny } from 'zod';
+import { z } from 'zod';
 
 const defaultLimits: Required<RateLimiterLimits> = {
 	limit: 5,
@@ -80,7 +80,7 @@ export class RateLimitService {
 	 * The counts are stored on the request under `requestPropertyName`.
 	 */
 	createApiKeyRateLimitMiddleware(
-		limits: Required<RateLimiterLimits>,
+		limits: { limit: number | (() => number); windowMs: number },
 		{ requestPropertyName, store }: { requestPropertyName: string; store: Store },
 	): RequestHandler {
 		const limiter = expressRateLimit({
@@ -91,13 +91,19 @@ export class RateLimitService {
 			requestPropertyName,
 			store,
 			handler: (_req, _res, next) => next(),
+			// The Public API creates a limiter on the first request and again when a window changes.
+			validate: { creationStack: false },
 			skip: (req: AuthenticatedRequest): boolean => req.tokenGrant?.apiKeyId === undefined,
 			keyGenerator: (req: AuthenticatedRequest) => `apiKey:${req.tokenGrant?.apiKeyId}`,
 		});
 		return async (req, res, next) => await limiter(req, res, () => next());
 	}
 
-	private extractBodyIdentifier(body: unknown, fieldName: string, fieldSchema: ZodTypeAny): string {
+	private extractBodyIdentifier(
+		body: unknown,
+		fieldName: string,
+		fieldSchema: z.core.$ZodType,
+	): string {
 		if (!body || typeof body !== 'object') {
 			return 'skip:empty-body';
 		}
@@ -107,7 +113,7 @@ export class RateLimitService {
 			return 'skip:unsupported-type';
 		}
 
-		const parseResult = fieldSchema.safeParse(value);
+		const parseResult = z.safeParse(fieldSchema, value);
 		if (!parseResult.success) {
 			return 'skip:validation-failed';
 		}

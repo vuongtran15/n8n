@@ -27,6 +27,7 @@ import {
 	createEmptyRunExecutionData,
 	createRunExecutionData,
 	NodeConnectionTypes,
+	NodeOperationError,
 } from 'n8n-workflow';
 import type { ExecutionError, ITaskData, ITaskStartedData, IRunExecutionData } from 'n8n-workflow';
 import {
@@ -1580,6 +1581,27 @@ describe(mergeStartData, () => {
 		expect(mergeStartData({}, response)).toEqual(response);
 	});
 
+	it('should add runs in start data when the execution response has no data', () => {
+		const response = createTestWorkflowExecutionResponse({ data: undefined });
+		const startData: { [nodeName: string]: ITaskStartedData[] } = {
+			A: [{ startTime: 1, executionIndex: 0, source: [] }],
+		};
+
+		const merged = mergeStartData(startData, response);
+
+		expect(merged.data?.resultData.runData.A).toEqual([
+			{ ...startData.A[0], executionStatus: 'running', executionTime: 0 },
+		]);
+	});
+
+	it('should accept an execution response whose resultData has no runData', () => {
+		const response = createTestWorkflowExecutionResponse({
+			data: { resultData: {} } as IExecutionResponse['data'],
+		});
+
+		expect(mergeStartData({}, response).data?.resultData.runData).toEqual({});
+	});
+
 	it('should add runs in start data to the execution response as running state', () => {
 		const response = createTestWorkflowExecutionResponse({
 			data: createRunExecutionData({
@@ -1727,6 +1749,62 @@ describe(restoreChatHistory, () => {
 		).toEqual([
 			{ id: expect.any(String), sender: 'user', text: 'test input' },
 			{ id: 'test-exec-id', sender: 'bot', text: 'test output' },
+		]);
+	});
+
+	it('should return user input and formatted error bot message for an errored execution', () => {
+		const memoryNode = createTestNode({ name: 'Postgres Chat Memory' });
+		const agentNode = createTestNode({ name: 'AI Agent', type: AGENT_NODE_TYPE });
+
+		const result = restoreChatHistory({
+			id: 'test-exec-id',
+			workflowData: createTestWorkflow({
+				nodes: [
+					createTestNode({ name: 'Chat', type: CHAT_TRIGGER_NODE_TYPE }),
+					agentNode,
+					memoryNode,
+				],
+			}),
+			data: createRunExecutionData({
+				resultData: {
+					lastNodeExecuted: agentNode.name,
+					runData: {
+						Chat: [
+							createTestTaskData({
+								startTime: Date.parse('2025-04-20T00:00:01.000Z'),
+								data: {
+									[NodeConnectionTypes.Main]: [[{ json: { chatInput: 'Test the code tool' } }]],
+								},
+							}),
+						],
+						[agentNode.name]: [
+							createTestTaskData({
+								startTime: Date.parse('2025-04-20T00:00:02.000Z'),
+								executionStatus: 'error',
+								error: new NodeOperationError(
+									memoryNode,
+									'The service refused the connection - perhaps it is offline',
+								),
+							}),
+						],
+					},
+				},
+			}),
+			finished: true,
+			mode: 'manual',
+			status: 'error',
+			startedAt: '2025-04-20T00:00:00.000Z',
+			createdAt: '2025-04-20T00:00:00.000Z',
+		});
+
+		expect(result).toHaveLength(2);
+		expect(result).toEqual([
+			{ id: expect.any(String), sender: 'user', text: 'Test the code tool' },
+			{
+				id: 'test-exec-id',
+				sender: 'bot',
+				text: '[ERROR: The service refused the connection - perhaps it is offline]',
+			},
 		]);
 	});
 });

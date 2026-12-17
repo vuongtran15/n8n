@@ -2,7 +2,6 @@ import type { ToolDescriptor } from '@n8n/agents';
 import {
 	AgentJsonConfigBaseSchema,
 	AgentJsonConfigSchema,
-	agentSkillSchema,
 	agentTaskSchema,
 	AGENT_TASK_ID_MAX_LENGTH,
 	CUSTOM_TOOL_ID_REGEX,
@@ -10,7 +9,6 @@ import {
 import { isRecord } from '@n8n/utils/is-record';
 import { z } from 'zod';
 
-const skillIdSchema = AgentJsonConfigBaseSchema.shape.skills.unwrap().innerType().element.shape.id;
 const taskIdSchema = AgentJsonConfigBaseSchema.shape.tasks
 	.unwrap()
 	.element.shape.id.max(AGENT_TASK_ID_MAX_LENGTH);
@@ -28,7 +26,7 @@ const toolDescriptorSchema = z
 		hasToMessage: z.boolean(),
 		requireApproval: z.boolean(),
 		outputTrust: z.literal('untrusted').nullish(),
-		providerOptions: z.record(z.unknown()).nullable(),
+		providerOptions: z.record(z.string(), z.unknown()).nullable(),
 	})
 	.strict() satisfies z.ZodType<ToolDescriptor>;
 
@@ -41,7 +39,7 @@ export const serializedAgentToolSchema = z
 
 export const serializedAgentTaskSchema = agentTaskSchema
 	.extend({
-		timezone: agentTaskSchema.shape.timezone.default(null),
+		timezone: agentTaskSchema.shape.timezone.prefault(null),
 	})
 	.strict();
 
@@ -51,7 +49,8 @@ export const serializedAgentSchema = z
 		name: z.string().min(1).max(128),
 		config: AgentJsonConfigSchema.nullable(),
 		availableInMCP: z.boolean(),
-		skills: z.record(skillIdSchema, agentSkillSchema),
+		// Written only for an archived agent, so older n8n versions can import the other packages.
+		isArchived: z.boolean().optional(),
 		tools: z.record(customToolIdSchema, serializedAgentToolSchema),
 		tasks: z.record(taskIdSchema, serializedAgentTaskSchema),
 	})
@@ -66,6 +65,5 @@ export const serializedAgentMetadataSchema = z
 
 export type SerializedAgent = z.infer<typeof serializedAgentSchema>;
 export type SerializedAgentMetadata = z.infer<typeof serializedAgentMetadataSchema>;
-export type SerializedAgentSkill = z.infer<typeof agentSkillSchema>;
 export type SerializedAgentTool = z.infer<typeof serializedAgentToolSchema>;
 export type SerializedAgentTask = z.infer<typeof serializedAgentTaskSchema>;

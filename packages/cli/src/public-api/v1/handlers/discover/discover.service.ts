@@ -3,13 +3,11 @@ import type { ApiKeyScopeRequirement } from '@n8n/decorators';
 
 import {
 	apiKeyScopesSatisfy,
-	resolvePublicApiRoutes,
+	resolveDocumentedPublicApiRoutes,
 	scopesInRequirement,
 	toOpenApiPathTemplate,
 } from '../../../public-api-route-resolver';
-import { buildRequestBodyJsonSchema } from '../../openapi-gen/decorator-routes';
-
-import '../../controllers';
+import { buildRequestBodyJsonSchema } from '../../openapi-gen/request-body-json-schema';
 
 interface EndpointInfo {
 	method: string;
@@ -41,7 +39,7 @@ export interface DiscoverOptions {
 let cachedEndpoints: EndpointInfo[] | undefined;
 
 function buildEndpoints(): EndpointInfo[] {
-	return resolvePublicApiRoutes().map((route) => ({
+	return resolveDocumentedPublicApiRoutes().map((route) => ({
 		method: route.method.toUpperCase(),
 		path: `/api/v1${toOpenApiPathTemplate(route.path)}`,
 		operationId: route.handlerName,

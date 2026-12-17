@@ -1,4 +1,5 @@
 import type { Logger } from '@n8n/backend-common';
+import { getModelCallContext } from '@n8n/ai-utilities/model-usage';
 import type { User } from '@n8n/db';
 import type { Mocked } from 'vitest';
 import { mock } from 'vitest-mock-extended';
@@ -7,7 +8,7 @@ import type { CredentialsService } from '@/credentials/credentials.service';
 import type { AgentConfigService } from '@/modules/agents/agent-config.service';
 
 import { createAgentCredentialProvider } from '@/modules/agents/utils/agent-credential-provider';
-import { judgeAgentAnswer } from '../agent-eval-judge';
+import { INCONCLUSIVE_REASONING, judgeAgentAnswer } from '../agent-eval-judge';
 
 // The SDK is heavy and its judges call a real model: stub both, and let each
 // test drive the verdict through the run mocks.
@@ -127,6 +128,31 @@ describe('judgeAgentAnswer', () => {
 		).resolves.toEqual({ status: 'completed', outcome: 'fail', reasoning: 'Shared the number.' });
 	});
 
+	it.each([
+		['a rule', { criteria: 'r', expectedOutput: null }],
+		['a gold answer', { criteria: null, expectedOutput: 'gold' }],
+	])(
+		'returns an error verdict, not a fail, when the judge gives no readable verdict on %s',
+		async (_, subject) => {
+			const inconclusive = {
+				pass: false,
+				reasoning: "I'm sorry, but I can't help with evaluating this content.",
+				inconclusive: true,
+			};
+			criteriaRunMock.mockResolvedValue(inconclusive);
+			correctnessRunMock.mockResolvedValue(inconclusive);
+
+			const verdict = await judgeAgentAnswer(deps, { input: 'q', output: 'a', ...subject }, ctx);
+
+			expect(verdict).toEqual({
+				status: 'error',
+				outcome: null,
+				reasoning: INCONCLUSIVE_REASONING,
+			});
+			expect(logger.warn).toHaveBeenCalledWith(expect.any(String), { agentId: 'agent-1' });
+		},
+	);
+
 	it('skips, without resolving a model, when there is nothing to grade against', async () => {
 		const verdict = await judgeAgentAnswer(
 			deps,
@@ -159,5 +185,27 @@ describe('judgeAgentAnswer', () => {
 
 		expect(verdict.status).toBe('error');
 		expect(criteriaRunMock).not.toHaveBeenCalled();
+	});
+
+	it('records the model calls of the judge as eval calls of the agent', async () => {
+		let callContext: unknown;
+		criteriaRunMock.mockImplementation(async () => {
+			callContext = getModelCallContext();
+			return { pass: true, reasoning: 'Satisfies the rule.' };
+		});
+
+		await judgeAgentAnswer(
+			deps,
+			{ input: 'q', output: 'a', criteria: 'Refuses politely', expectedOutput: null },
+			ctx,
+		);
+
+		expect(callContext).toEqual({
+			callerType: 'agent',
+			executionMode: 'evaluation',
+			agentId: 'agent-1',
+			projectId: 'project-1',
+			userId: 'user-1',
+		});
 	});
 });

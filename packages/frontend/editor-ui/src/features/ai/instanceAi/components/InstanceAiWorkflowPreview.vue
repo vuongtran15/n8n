@@ -19,15 +19,15 @@ import {
 } from '@/app/stores/workflowDocument.store';
 import { createExecutionDataId, useExecutionDataStore } from '@/app/stores/executionData.store';
 import { useNDVStore } from '@/features/ndv/shared/ndv.store';
-import { isAgentEditingWorkflow, type ExecutionResult } from '../canvasPreview.utils';
+import type { ExecutionResult } from '../canvasPreview.utils';
 import {
 	buildInstanceAiArtifactCredentialQuestion,
 	buildInstanceAiCredentialHandoffContext,
 } from '../composables/useInstanceAiHandoff';
-import { useIsAgentWorking } from '../composables/useIsAgentWorking';
+import { useIsWorkflowLockedByAgent } from '../composables/useIsAgentWorking';
 import { useInstanceAiWorkflowPreviewExecution } from '../composables/useInstanceAiWorkflowPreviewExecution';
 import type { FixWithAiError } from '../fixWithAi';
-import { useThread } from '../instanceAi.store';
+import { useArtifactThread } from '../artifactThread';
 import { useInstanceAiSettingsStore } from '../instanceAiSettings.store';
 
 export interface WorkflowFailuresReport {
@@ -52,6 +52,9 @@ const props = withDefaults(
 const emit = defineEmits<{
 	'initial-node-id-consumed': [];
 	'workflow-failures': [report: WorkflowFailuresReport];
+	/** A later run of the workflow succeeded, so an earlier failure is stale. */
+	'workflow-succeeded': [workflowId: string];
+	'workflow-loaded': [workflowId: string];
 }>();
 
 const hostRef = useTemplateRef<InstanceType<typeof WorkflowCanvasHost>>('host');
@@ -117,12 +120,14 @@ const { restoreExecutionResult } = useInstanceAiWorkflowPreviewExecution({
 	workflowId: () => props.workflowId,
 	executionResult: () => props.executionResult,
 	reportWorkflowFailures,
+	reportWorkflowSuccess: (workflowId) => emit('workflow-succeeded', workflowId),
 	paneElement: () => paneElement.value,
 });
 
 let pendingInitialNodeId = props.initialNodeId;
 
 function handleWorkflowLoaded(workflowId: string) {
+	emit('workflow-loaded', workflowId);
 	restoreExecutionResult();
 
 	const nodeId = pendingInitialNodeId;
@@ -139,11 +144,10 @@ function handleWorkflowLoaded(workflowId: string) {
 
 // === Editing lock ===
 // Lock the artifact's editor while the agent is working, so the user can't
-// drag nodes into a mid-stream conflict. Thread-wide, since the per-workflow
-// signals below only fire around tool calls that name a workflowId — leaving
-// the canvas editable through workspace file edits and failed builds.
-const thread = useThread();
-const isAgentWorking = useIsAgentWorking();
+// drag nodes into a mid-stream conflict. The building wave over the canvas
+// reads the same signal.
+const thread = useArtifactThread();
+const isLockedByAgent = useIsWorkflowLockedByAgent(() => props.workflowId);
 const settingsStore = useInstanceAiSettingsStore();
 
 // The workflow + execution the editor handed off, applied once when this
@@ -152,15 +156,8 @@ const settingsStore = useInstanceAiSettingsStore();
 // passed to the canvas host, which opens/seeds them directly (no refetch).
 const handoff = thread.consumePendingHandoff(props.workflowId);
 const initialWorkflow = handoff?.workflow;
+const initialWorkflowSaved = handoff?.workflowSaved === true;
 const initialExecution = handoff?.execution;
-
-const isAgentEditingThisWorkflow = computed(() => {
-	for (const message of thread.messages) {
-		if (!message.agentTree) continue;
-		if (isAgentEditingWorkflow(message.agentTree, props.workflowId)) return true;
-	}
-	return false;
-});
 
 // Per-editor host overrides for the embedded editor. Instance AI supersedes the
 // standalone AI helpers (`false`), forces the canvas read-only while the agent
@@ -174,8 +171,7 @@ const isAgentEditingThisWorkflow = computed(() => {
 const enabledFeatures = computed<EditorEnabledFeatures>(() => ({
 	aiAssistant: false,
 	aiBuilder: false,
-	askAi: false,
-	readOnly: isAgentWorking.value || isAgentEditingThisWorkflow.value,
+	readOnly: isLockedByAgent.value,
 	executionSuccessToasts: false,
 	executionErrorToasts: false,
 	executionButtonType: 'secondary',
@@ -221,6 +217,7 @@ provide(InstanceAiEditorCapabilityKey, instanceAiCapability);
 			:workflow-id="workflowId"
 			:refresh-key="refreshKey"
 			:initial-workflow="initialWorkflow"
+			:initial-workflow-saved="initialWorkflowSaved"
 			:initial-execution="initialExecution"
 			@workflow-loaded="handleWorkflowLoaded"
 		/>

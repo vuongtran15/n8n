@@ -8,15 +8,23 @@ import {
 import type { Project, WorkflowEntity, IWorkflowDb, SharedWorkflowRepository } from '@n8n/db';
 import type { WorkflowExecuteAfterContext } from '@n8n/decorators';
 import { Container } from '@n8n/di';
+import { DataSource, type Repository } from '@n8n/typeorm';
 import { createDeferredPromise } from '@n8n/utils/promise/deferred-promise';
 import { DateTime } from 'luxon';
-import { type ExecutionStatus, type IRun, type WorkflowExecuteMode } from 'n8n-workflow';
+import {
+	createEmptyRunExecutionData,
+	type ExecutionStatus,
+	type IRun,
+	type WorkflowExecuteMode,
+} from 'n8n-workflow';
 import assert from 'node:assert';
 import { mock } from 'vitest-mock-extended';
 
 import type { TypeUnit } from '../insights-shared';
-import { InsightsMetadataRepository } from '../insights-metadata.repository';
-import { InsightsRawRepository } from '../insights-raw.repository';
+import { InsightsMetadata } from '../insights-metadata.entity';
+import type { InsightsMetadataRepository } from '../insights-metadata.repository';
+import { InsightsRaw } from '../insights-raw.entity';
+import type { InsightsRawRepository } from '../insights-raw.repository';
 import { InsightsCollectionService } from '../insights-collection.service';
 import { InsightsConfig } from '../insights.config';
 
@@ -42,14 +50,18 @@ afterAll(async () => {
 	await testDb.terminate();
 });
 
+// A deep mock answers `source` with a function, which the counting rules treat as unknown.
+const createCtx = (overrides: Partial<WorkflowExecuteAfterContext>) =>
+	mock<WorkflowExecuteAfterContext>({ source: undefined, ...overrides });
+
 describe('workflowExecuteAfterHandler', () => {
 	let insightsCollectionService: InsightsCollectionService;
-	let insightsRawRepository: InsightsRawRepository;
-	let insightsMetadataRepository: InsightsMetadataRepository;
+	let insightsRawTable: Repository<InsightsRaw>;
+	let insightsMetadataTable: Repository<InsightsMetadata>;
 	beforeAll(async () => {
 		insightsCollectionService = Container.get(InsightsCollectionService);
-		insightsRawRepository = Container.get(InsightsRawRepository);
-		insightsMetadataRepository = Container.get(InsightsMetadataRepository);
+		insightsRawTable = Container.get(DataSource).getRepository(InsightsRaw);
+		insightsMetadataTable = Container.get(DataSource).getRepository(InsightsMetadata);
 		insightsCollectionService.init();
 	});
 
@@ -74,7 +86,7 @@ describe('workflowExecuteAfterHandler', () => {
 		{ status: 'crashed', type: 'failure' },
 	])('stores events for executions with the status `$status`', async ({ status, type }) => {
 		// ARRANGE
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow });
+		const ctx = createCtx({ workflow });
 		const startedAt = DateTime.utc();
 		const stoppedAt = startedAt.plus({ seconds: 5 });
 		ctx.runData = mock<IRun>({
@@ -90,7 +102,7 @@ describe('workflowExecuteAfterHandler', () => {
 		await insightsCollectionService.flushEvents();
 
 		// ASSERT
-		const metadata = await insightsMetadataRepository.findOneBy({ workflowId: workflow.id });
+		const metadata = await insightsMetadataTable.findOneBy({ workflowId: workflow.id });
 
 		assert(metadata, 'Expected metadata to exist');
 
@@ -101,7 +113,7 @@ describe('workflowExecuteAfterHandler', () => {
 			projectName: project.name,
 		});
 
-		const allInsights = await insightsRawRepository.find();
+		const allInsights = await insightsRawTable.find();
 		expect(allInsights).toHaveLength(status === 'success' ? 4 : 3);
 		expect(allInsights).toContainEqual(
 			expect.objectContaining({ metaId: metadata.metaId, type, value: 1 }),
@@ -142,7 +154,7 @@ describe('workflowExecuteAfterHandler', () => {
 		{ status: 'running' },
 	])('does not store events for executions with the status `$status`', async ({ status }) => {
 		// ARRANGE
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow });
+		const ctx = createCtx({ workflow });
 		const startedAt = DateTime.utc();
 		const stoppedAt = startedAt.plus({ seconds: 5 });
 		ctx.runData = mock<IRun>({
@@ -157,8 +169,8 @@ describe('workflowExecuteAfterHandler', () => {
 		await insightsCollectionService.flushEvents();
 
 		// ASSERT
-		const metadata = await insightsMetadataRepository.findOneBy({ workflowId: workflow.id });
-		const allInsights = await insightsRawRepository.find();
+		const metadata = await insightsMetadataTable.findOneBy({ workflowId: workflow.id });
+		const allInsights = await insightsRawTable.find();
 		expect(metadata).toBeNull();
 		expect(allInsights).toHaveLength(0);
 	});
@@ -170,7 +182,7 @@ describe('workflowExecuteAfterHandler', () => {
 		{ mode: 'chat' },
 	])('does not store events for executions with the mode `$mode`', async ({ mode }) => {
 		// ARRANGE
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow });
+		const ctx = createCtx({ workflow });
 		const startedAt = DateTime.utc();
 		const stoppedAt = startedAt.plus({ seconds: 5 });
 		ctx.runData = mock<IRun>({
@@ -185,8 +197,8 @@ describe('workflowExecuteAfterHandler', () => {
 		await insightsCollectionService.flushEvents();
 
 		// ASSERT
-		const metadata = await insightsMetadataRepository.findOneBy({ workflowId: workflow.id });
-		const allInsights = await insightsRawRepository.find();
+		const metadata = await insightsMetadataTable.findOneBy({ workflowId: workflow.id });
+		const allInsights = await insightsRawTable.find();
 		expect(metadata).toBeNull();
 		expect(allInsights).toHaveLength(0);
 	});
@@ -202,7 +214,7 @@ describe('workflowExecuteAfterHandler', () => {
 		'stores events for executions with the mode `$mode`',
 		async ({ mode, expectedInsightCount, billable }) => {
 			// ARRANGE
-			const ctx = mock<WorkflowExecuteAfterContext>({ workflow });
+			const ctx = createCtx({ workflow });
 			const startedAt = DateTime.utc();
 			const stoppedAt = startedAt.plus({ seconds: 5 });
 			ctx.runData = mock<IRun>({
@@ -217,7 +229,7 @@ describe('workflowExecuteAfterHandler', () => {
 			await insightsCollectionService.flushEvents();
 
 			// ASSERT
-			const metadata = await insightsMetadataRepository.findOneBy({ workflowId: workflow.id });
+			const metadata = await insightsMetadataTable.findOneBy({ workflowId: workflow.id });
 
 			assert(metadata, 'Expected metadata to exist');
 
@@ -228,7 +240,7 @@ describe('workflowExecuteAfterHandler', () => {
 				projectName: project.name,
 			});
 
-			const allInsights = await insightsRawRepository.find();
+			const allInsights = await insightsRawTable.find();
 			expect(allInsights).toHaveLength(expectedInsightCount);
 			expect(allInsights).toContainEqual(
 				expect.objectContaining({ metaId: metadata.metaId, type: 'success', value: 1 }),
@@ -260,7 +272,7 @@ describe('workflowExecuteAfterHandler', () => {
 	);
 
 	test('does not store events for instance_ai verification runs', async () => {
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow, source: 'instance_ai' });
+		const ctx = createCtx({ workflow, source: 'instance_ai' });
 		const startedAt = DateTime.utc();
 		const stoppedAt = startedAt.plus({ seconds: 5 });
 		ctx.runData = mock<IRun>({
@@ -273,8 +285,29 @@ describe('workflowExecuteAfterHandler', () => {
 		await insightsCollectionService.handleWorkflowExecuteAfter(ctx);
 		await insightsCollectionService.flushEvents();
 
-		expect(await insightsMetadataRepository.findOneBy({ workflowId: workflow.id })).toBeNull();
-		expect(await insightsRawRepository.find()).toHaveLength(0);
+		expect(await insightsMetadataTable.findOneBy({ workflowId: workflow.id })).toBeNull();
+		expect(await insightsRawTable.find()).toHaveLength(0);
+	});
+
+	test('stores a failure but no billable event for a run that failed before start', async () => {
+		const ctx = createCtx({ workflow });
+		const data = createEmptyRunExecutionData();
+		data.resultData.failedBeforeStart = 'startFailed';
+		ctx.runData = {
+			mode: 'webhook',
+			status: 'error',
+			startedAt: new Date(),
+			stoppedAt: new Date(),
+			storedAt: 'db',
+			data,
+		};
+
+		await insightsCollectionService.handleWorkflowExecuteAfter(ctx);
+		await insightsCollectionService.flushEvents();
+
+		const allInsights = await insightsRawTable.find();
+		expect(allInsights).toContainEqual(expect.objectContaining({ type: 'failure', value: 1 }));
+		expect(allInsights).not.toContainEqual(expect.objectContaining({ type: 'billable' }));
 	});
 });
 
@@ -286,7 +319,7 @@ describe('workflowExecuteAfterHandler - cacheMetadata', () => {
 		findOwnerProjectsByWorkflowIds: vi.fn(),
 		findByWorkflowIds: vi.fn(),
 		upsertWorkflowMetadata: vi.fn(),
-		insert: vi.fn(),
+		insertEvents: vi.fn(),
 	};
 	const sharedWorkflowRepositoryMock = mock<SharedWorkflowRepository>(repositoryMocks);
 	const metadataRepositoryMock = mock<InsightsMetadataRepository>(repositoryMocks);
@@ -334,12 +367,12 @@ describe('workflowExecuteAfterHandler - cacheMetadata', () => {
 			},
 		]);
 		repositoryMocks.upsertWorkflowMetadata.mockClear();
-		repositoryMocks.insert.mockClear();
+		repositoryMocks.insertEvents.mockClear();
 	});
 
 	test('reuses cached metadata for subsequent executions of the same workflow', async () => {
 		// ARRANGE
-		const ctx = mock<WorkflowExecuteAfterContext>({
+		const ctx = createCtx({
 			workflow: { ...workflow, settings: undefined },
 			runData,
 		});
@@ -359,6 +392,7 @@ describe('workflowExecuteAfterHandler - cacheMetadata', () => {
 					projectName: 'project-name',
 				},
 			]),
+			{},
 		);
 
 		repositoryMocks.findOwnerProjectsByWorkflowIds.mockClear();
@@ -378,7 +412,7 @@ describe('workflowExecuteAfterHandler - cacheMetadata', () => {
 
 	test('updates cached metadata if workflow details change', async () => {
 		// ARRANGE
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow });
+		const ctx = createCtx({ workflow, runData });
 
 		// ACT
 		await insightsCollectionService.handleWorkflowExecuteAfter(ctx);
@@ -406,6 +440,7 @@ describe('workflowExecuteAfterHandler - cacheMetadata', () => {
 					projectName: 'project-name',
 				},
 			]),
+			{},
 		);
 	});
 });
@@ -429,7 +464,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 		upsertWorkflowMetadata: repoMocks.upsertMetadata,
 	});
 	const insightsRawRepositoryMock = mock<InsightsRawRepository>({
-		insert: repoMocks.insertInsightsRaw,
+		insertEvents: repoMocks.insertInsightsRaw,
 	});
 	const startedAt = DateTime.utc();
 	const stoppedAt = startedAt.plus({ seconds: 5 });
@@ -470,7 +505,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 
 	test('flushes events to the database once buffer is full', async () => {
 		// ARRANGE
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow, runData });
+		const ctx = createCtx({ workflow, runData });
 
 		// ACT
 		// each `workflowExecuteAfterHandler` adds 4 insights (status, billable, runtime, time saved);
@@ -498,7 +533,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 		vi.useFakeTimers();
 		repoMocks.insertInsightsRaw.mockClear();
 		insightsCollectionService.init();
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow, runData });
+		const ctx = createCtx({ workflow, runData });
 
 		try {
 			// ACT
@@ -523,7 +558,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 		vi.useFakeTimers();
 		repoMocks.insertInsightsRaw.mockClear();
 		insightsCollectionService.init();
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow });
+		const ctx = createCtx({ workflow, runData });
 
 		try {
 			// ACT
@@ -569,7 +604,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 	test('flushes events to the database on shutdown', async () => {
 		// ARRANGE
 		repoMocks.insertInsightsRaw.mockClear();
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow, runData });
+		const ctx = createCtx({ workflow, runData });
 
 		// ACT
 		for (let i = 0; i < 10; i++) {
@@ -590,7 +625,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 		// reset insights async flushing
 		insightsCollectionService.init();
 		repoMocks.insertInsightsRaw.mockClear();
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow, runData });
+		const ctx = createCtx({ workflow, runData });
 
 		// ACT
 		for (let i = 0; i < 10; i++) {
@@ -622,7 +657,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 		repoMocks.insertInsightsRaw.mockClear();
 		repoMocks.insertInsightsRaw.mockRejectedValueOnce(new Error('Test error'));
 		insightsCollectionService.init();
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow, runData });
+		const ctx = createCtx({ workflow, runData });
 
 		try {
 			// ACT
@@ -651,7 +686,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 		workflow.settings = {
 			timeSavedMode: 'dynamic',
 		};
-		const ctx = mock<WorkflowExecuteAfterContext>({
+		const ctx = createCtx({
 			workflow,
 			runData: mock<IRun>({
 				mode: 'webhook',
@@ -665,6 +700,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 						},
 					},
 				},
+				nodeTimeSavedMinutes: undefined,
 			}),
 		});
 
@@ -673,6 +709,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 
 		expect(repoMocks.insertInsightsRaw).toHaveBeenCalledWith(
 			expect.arrayContaining([expect.objectContaining({ type: 'time_saved_min', value: 5 })]),
+			{},
 		);
 	});
 
@@ -687,13 +724,14 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 				timeSavedMode: 'fixed',
 				timeSavedPerExecution,
 			};
-			const ctx = mock<WorkflowExecuteAfterContext>({ workflow, runData });
+			const ctx = createCtx({ workflow, runData });
 
 			await insightsCollectionService.handleWorkflowExecuteAfter(ctx);
 			await insightsCollectionService.flushEvents();
 
 			expect(repoMocks.insertInsightsRaw).toHaveBeenCalledWith(
 				expect.arrayContaining([expect.objectContaining({ type: 'time_saved_min', value: 0 })]),
+				{},
 			);
 		},
 	);
@@ -706,13 +744,14 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 			startedAt: new Date(Number.NaN),
 			stoppedAt: stoppedAt.toJSDate(),
 		});
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow, runData: badRuntimeRunData });
+		const ctx = createCtx({ workflow, runData: badRuntimeRunData });
 
 		await insightsCollectionService.handleWorkflowExecuteAfter(ctx);
 		await insightsCollectionService.flushEvents();
 
 		expect(repoMocks.insertInsightsRaw).toHaveBeenCalledWith(
 			expect.arrayContaining([expect.objectContaining({ type: 'runtime_ms', value: 0 })]),
+			{},
 		);
 	});
 
@@ -723,7 +762,7 @@ describe('workflowExecuteAfterHandler - flushEvents', () => {
 		insightsCollectionService.init();
 		repoMocks.insertInsightsRaw.mockClear();
 
-		const ctx = mock<WorkflowExecuteAfterContext>({ workflow, runData });
+		const ctx = createCtx({ workflow, runData });
 
 		// Flush will hang until we manually resolve it
 		const { resolve: flushResolve, promise: flushPromise } = createDeferredPromise();

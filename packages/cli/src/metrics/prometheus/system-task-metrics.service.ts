@@ -30,9 +30,9 @@ import { DatabaseMetricQueryService, type DurableJobState } from './database-met
  * The run outcome and skip series start at zero when a task is seeded, so
  * `increase()` counts the first failure after a restart.
  *
- * The scheduled and next-run series of a durable task come from its stored job,
- * read on scrape: the job is shared by every main, so another main can remove it
- * without this instance seeing an event.
+ * The scheduled, next-run and last-success series of a durable task come from its
+ * stored job, read on scrape: the job is shared by every main, so another main can
+ * change it without this instance seeing an event.
  *
  * Labels are bounded (task name, mode, result, reason): no instance label,
  * Prometheus adds one per scrape target.
@@ -61,14 +61,15 @@ export class PrometheusSystemTaskMetricsService implements PrometheusMetricsColl
 
 		const runsSkipped = new promClient.Counter({
 			name: `${prefix}system_task_runs_skipped_total`,
-			help: 'Total number of timer-driven system task occurrences that did not run on this instance, by task and reason (overlap, provisioned_elsewhere, aborted, coalesced).',
+			help: 'Total number of timer-driven system task occurrences that did not run on this instance, by task and reason (overlap, coalesced).',
 			labelNames: ['task', 'reason'],
 		});
 
 		const lastSuccess = new promClient.Gauge({
 			name: `${prefix}system_task_last_success_timestamp_seconds`,
-			help: 'Unix timestamp in seconds of the last successful run of a system task on this instance, by task and mode.',
+			help: 'Unix timestamp in seconds of the last successful run of a system task, by task and mode: of a run on this instance for leader_timer and instance_timer tasks, or the time a durable task last reported its effect, identical on every main.',
 			labelNames: ['task', 'mode'],
+			collect: async () => await collectDurableJobs(),
 		});
 
 		const runsInFlight = new promClient.Gauge({
@@ -95,7 +96,13 @@ export class PrometheusSystemTaskMetricsService implements PrometheusMetricsColl
 		);
 		const collectDurableJobs = async () => {
 			if (durableTasks.size > 0) {
-				await this.applyDurableJobStates(durableJobs, durableTasks, scheduled, nextRun);
+				await this.applyDurableJobStates(
+					durableJobs,
+					durableTasks,
+					scheduled,
+					nextRun,
+					lastSuccess,
+				);
 			}
 		};
 
@@ -111,12 +118,6 @@ export class PrometheusSystemTaskMetricsService implements PrometheusMetricsColl
 			help: '1 while a system task is scheduled to run, 0 once it stopped being scheduled, by task and mode: the schedule of a leader_timer or instance_timer task could not be planned on this instance, or no runnable job is stored for a durable task.',
 			labelNames: ['task', 'mode'],
 			collect: collectDurableJobs,
-		});
-
-		const provisionCheckFailures = new promClient.Counter({
-			name: `${prefix}system_task_provision_check_failures_total`,
-			help: 'Total number of times the check for the durable job of a system task failed, so the task ran on the leader timer anyway, by task.',
-			labelNames: ['task'],
 		});
 
 		const retries = new promClient.Counter({
@@ -198,7 +199,7 @@ export class PrometheusSystemTaskMetricsService implements PrometheusMetricsColl
 		this.eventService.on('system-task-run-settled', ({ name, mode, result, durationMs }) => {
 			runsInFlight.dec({ task: name, mode });
 			runDuration.observe({ task: name, mode, result }, durationMs / Time.seconds.toMilliseconds);
-			if (result === 'success') {
+			if (result === 'success' && mode !== 'durable') {
 				lastSuccess.set({ task: name, mode }, Date.now() / Time.seconds.toMilliseconds);
 			}
 		});
@@ -211,10 +212,6 @@ export class PrometheusSystemTaskMetricsService implements PrometheusMetricsColl
 			// The next-run series is left as it stood: a due time that stops advancing
 			// is what makes a timer that no longer plans visible to an alert.
 			scheduled.set({ task: name, mode }, 0);
-		});
-
-		this.eventService.on('system-task-provision-check-failed', ({ name }) => {
-			provisionCheckFailures.inc({ task: name });
 		});
 
 		this.eventService.on('system-task-retry-scheduled', ({ name }) => {
@@ -231,15 +228,16 @@ export class PrometheusSystemTaskMetricsService implements PrometheusMetricsColl
 	}
 
 	/**
-	 * Set the scheduled and next-run series of every durable task from its stored
-	 * job. A failed read keeps the last values, so one database error does not
-	 * fail the whole scrape.
+	 * Set the scheduled, next-run and last-success series of every durable task from
+	 * its stored job. A failed read keeps the last values, so one database error does
+	 * not fail the whole scrape.
 	 */
 	private async applyDurableJobStates(
 		durableJobs: CachedMetricQuery<DurableJobState[]>,
 		durableTasks: Set<string>,
 		scheduled: promClient.Gauge<'task' | 'mode'>,
 		nextRun: promClient.Gauge<'task'>,
+		lastSuccess: promClient.Gauge<'task' | 'mode'>,
 	): Promise<void> {
 		let states: DurableJobState[] | undefined;
 		try {
@@ -258,6 +256,9 @@ export class PrometheusSystemTaskMetricsService implements PrometheusMetricsColl
 				nextRun.set({ task }, state.nextRunAtSeconds);
 			} else {
 				nextRun.remove({ task });
+			}
+			if (state !== undefined && state.lastSuccessAtSeconds !== null) {
+				lastSuccess.set({ task, mode: 'durable' }, state.lastSuccessAtSeconds);
 			}
 		}
 	}

@@ -302,6 +302,8 @@ function bindCredentials(
 ): void {
 	visitAgentCredentialReferences(item.config, ({ id, path, managedToken, setId }) => {
 		if (!id || id === managedToken) return;
+		// Channel credentials come from the destination Agent after validation.
+		if (path[0] === 'integrations') return;
 		const targetId = bindings.get(id);
 		if (targetId) setId(targetId);
 		else
@@ -341,9 +343,33 @@ function collectReferences(item: AgentPlanItem, scope: AgentImportBindingScope):
 			},
 		});
 	}
+	for (const [index, guardrail] of (item.config?.config?.guardrails?.tools ?? []).entries()) {
+		if (guardrail.kind !== 'workflow') continue;
+		refs.push({
+			kind: 'workflow',
+			id: guardrail.workflowId,
+			path: `config.config.guardrails.tools.${index}.workflowId`,
+			projectLocal: true,
+			setId: (id) => {
+				guardrail.workflowId = id;
+			},
+		});
+	}
+	for (const [index, interaction] of (item.config?.hitlConfigurations ?? []).entries()) {
+		if (interaction.method !== 'workflow') continue;
+		refs.push({
+			kind: 'workflow',
+			id: interaction.workflowId,
+			path: `config.hitlConfigurations.${index}.workflowId`,
+			projectLocal: true,
+			setId: (id) => {
+				interaction.workflowId = id;
+			},
+		});
+	}
 	for (const [index, tool] of (item.config?.tools ?? []).entries()) {
 		if (tool.type !== 'node') continue;
-		const node = { type: tool.node.nodeType, parameters: tool.node.nodeParameters };
+		const node = { type: tool.node.nodeType, parameters: tool.node.nodeParameters ?? {} };
 		const id = getStaticSubworkflowId(node);
 		if (id)
 			refs.push({

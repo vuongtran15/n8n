@@ -1,4 +1,4 @@
-import type { Agent } from '@n8n/agents';
+import { type Agent, isSupportedAgentProvider } from '@n8n/agents';
 import { getProviderPrefix } from '@n8n/ai-utilities/agent-config';
 import {
 	MANAGED_CREDENTIAL_TOKEN,
@@ -14,10 +14,9 @@ import { Logger } from '@n8n/backend-common';
 import type { User } from '@n8n/db';
 import { AgentEvalDatasetRepository } from '@n8n/db';
 import { Service } from '@n8n/di';
-import { OperationalError, UserError } from 'n8n-workflow';
 
 import { CredentialsService } from '@/credentials/credentials.service';
-import { ForbiddenError } from '@n8n/errors';
+import { ForbiddenError, OperationalError, UserError } from '@n8n/errors';
 import { InstanceWriteAccessService } from '@n8n/backend-services';
 
 import { generateFixSuggestion } from './agent-eval-fix-suggestion';
@@ -35,11 +34,10 @@ import {
 	type CaseRevisionContext,
 } from './case-generation/case-generation-prompt';
 import { sampleDimensionTuples } from './case-generation/dimensions';
-import { isSupportedAgentProvider } from '@/credentials/credential-field-mapping';
 import { resolveCredentialAwareModelConfig } from '../agents/json-config/model-config';
 import { createAgentCredentialProvider } from '../agents/utils/agent-credential-provider';
-import { DataTableService } from '../data-table/data-table.service';
-import { DataTableNameConflictError } from '../data-table/errors/data-table-name-conflict.error';
+import { runAgentSideModelCalls } from '../agents/utils/agent-side-model-calls';
+import { DataTableService, DataTableNameConflictError } from '@n8n/backend-module-data-table';
 
 const DEFAULT_CASE_COUNT = 6;
 const MAX_CASE_COUNT = 20;
@@ -127,10 +125,14 @@ export class AgentEvalCaseGenerationService {
 		const example = toExampleContext(options);
 
 		const summary = buildAgentSummary(config);
-		const generated = await this.invokeModel(
-			modelConfig,
-			buildCaseGenerationUserPrompt(summary, tuples, revision, example, rule),
-			tuples.length,
+		const generated = await runAgentSideModelCalls(
+			{ agentId, projectId, user },
+			async () =>
+				await this.invokeModel(
+					modelConfig,
+					buildCaseGenerationUserPrompt(summary, tuples, revision, example, rule),
+					tuples.length,
+				),
 		);
 		// Cap to the requested count and bound each field: the model output is
 		// untrusted, so a runaway or prompt-injected response can't balloon the
@@ -327,7 +329,9 @@ export class AgentEvalCaseGenerationService {
 			projectId,
 			user,
 		);
-		return await resolveCredentialAwareModelConfig(model, credential, credentialProvider);
+		return await resolveCredentialAwareModelConfig(model, credential, credentialProvider, {
+			responsesApiEnabled: config.config?.responsesApiEnabled,
+		});
 	}
 
 	/**

@@ -1,11 +1,14 @@
 import type { INode } from 'n8n-workflow';
-import { z } from 'zod';
+import { z } from 'zod/v3';
 import { zodSchemaToJsonSchema } from '@n8n/ai-utilities/json-schema';
 
 import {
-	getFixedWorkflowToolInputs,
 	inferInputSchema,
 	listWorkflowInputFields,
+} from '@/workflows/callable/callable-workflow-input';
+
+import {
+	getFixedWorkflowToolInputs,
 	mergeWorkflowToolInput,
 	buildWorkflowToolInputSchema,
 } from '../workflow-tool-factory';

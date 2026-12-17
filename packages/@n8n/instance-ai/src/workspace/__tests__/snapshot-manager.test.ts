@@ -7,58 +7,55 @@ import type { Mock } from 'vitest';
 // mock the shared sandbox module. The mock classes live in vi.hoisted
 // so they are shared between the mock factory and the test (`instanceof` checks in
 // source must see the same DaytonaError the test constructs).
-const { DaytonaError, DaytonaNotFoundError, Image } = vi.hoisted(() => {
-	class DaytonaError extends Error {
-		statusCode?: number;
-		constructor(message: string, statusCode?: number) {
-			super(message);
-			this.name = 'DaytonaError';
-			this.statusCode = statusCode;
+const { DaytonaError, DaytonaNotFoundError, Image, packSnapshotWorkspacePackages } = vi.hoisted(
+	() => {
+		class DaytonaError extends Error {
+			statusCode?: number;
+			constructor(message: string, statusCode?: number) {
+				super(message);
+				this.name = 'DaytonaError';
+				this.statusCode = statusCode;
+			}
 		}
-	}
-	class DaytonaNotFoundError extends DaytonaError {
-		constructor(message: string, statusCode = 404) {
-			super(message, statusCode);
-			this.name = 'DaytonaNotFoundError';
+		class DaytonaNotFoundError extends DaytonaError {
+			constructor(message: string, statusCode = 404) {
+				super(message, statusCode);
+				this.name = 'DaytonaNotFoundError';
+			}
 		}
-	}
-	class Image {
-		dockerfile: string;
-		contextList: Array<{ sourcePath: string; archivePath: string }>;
-		constructor(base = 'node:20') {
-			this.dockerfile = `FROM ${base}`;
-			this.contextList = [];
+		class Image {
+			dockerfile: string;
+			contextList: Array<{ sourcePath: string; archivePath: string }>;
+			constructor(base = 'node:20') {
+				this.dockerfile = `FROM ${base}`;
+				this.contextList = [];
+			}
+			static base(base: string) {
+				return new Image(base);
+			}
+			addLocalDir(localPath: string, remotePath: string) {
+				this.contextList.push({ sourcePath: localPath, archivePath: localPath });
+				this.dockerfile += `\nCOPY ${localPath} ${remotePath}`;
+				return this;
+			}
+			runCommands(...commands: string[]) {
+				this.dockerfile += commands.map((command) => `\nRUN ${command}`).join('');
+				return this;
+			}
 		}
-		static base(base: string) {
-			return new Image(base);
-		}
-		addLocalDir(localPath: string, remotePath: string) {
-			this.contextList.push({ sourcePath: localPath, archivePath: localPath });
-			this.dockerfile += `\nCOPY ${localPath} ${remotePath}`;
-			return this;
-		}
-		runCommands(...commands: string[]) {
-			this.dockerfile += commands.map((command) => `\nRUN ${command}`).join('');
-			return this;
-		}
-	}
-	return { DaytonaError, DaytonaNotFoundError, Image };
-});
+		return { DaytonaError, DaytonaNotFoundError, Image, packSnapshotWorkspacePackages: vi.fn() };
+	},
+);
 
 vi.mock('@n8n/agents/sandbox', async (importOriginal) => ({
 	...(await importOriginal<typeof SharedSandboxMod>()),
 	loadDaytona: () => ({ DaytonaError, DaytonaNotFoundError, Image }),
 }));
 
-vi.mock('../builder-templates-service', () => {
-	class MockBuilderTemplatesService {
-		getBundle = vi.fn().mockResolvedValue({ archive: null, version: null });
-	}
-	return {
-		BuilderTemplatesService: MockBuilderTemplatesService,
-		builderTemplatesOptionsFromEnv: vi.fn().mockReturnValue({}),
-	};
-});
+vi.mock('../pack-workspace-sdk', async (importOriginal) => ({
+	...(await importOriginal<typeof import('../pack-workspace-sdk')>()),
+	packSnapshotWorkspacePackages,
+}));
 
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -141,7 +138,25 @@ function mockGetActiveOnlyFor(daytona: FakeDaytona, name: string): void {
 	});
 }
 
+const DEFAULT_PACKED_PACKAGES = [
+	{
+		filename: 'n8n-workflow-sdk-0.41.0.tgz',
+		packageName: '@n8n/workflow-sdk',
+		packagePath: '/repo/packages/@n8n/workflow-sdk',
+		tarball: Buffer.from([0, 1, 2, 255]),
+		version: '0.41.0',
+	},
+];
+
+beforeEach(() => {
+	packSnapshotWorkspacePackages.mockResolvedValue(DEFAULT_PACKED_PACKAGES);
+});
+
 describe('SnapshotManager.ensureImage', () => {
+	afterEach(() => {
+		packSnapshotWorkspacePackages.mockReset();
+	});
+
 	it('stages workspace files and builds a small COPY-based Daytona image descriptor', async () => {
 		const manager = new SnapshotManager(undefined, NOOP_LOGGER, '1.123.0');
 
@@ -149,10 +164,13 @@ describe('SnapshotManager.ensureImage', () => {
 
 		expect(image.dockerfile).toContain('COPY');
 		expect(image.dockerfile).toContain('/tmp/n8n-workspace-bake');
-		expect(image.dockerfile).toContain('cp -a /tmp/n8n-workspace-bake/. /home/daytona/workspace/');
 		expect(image.dockerfile).toContain(
-			'mkdir -p /home/daytona/workspace/src /home/daytona/workspace/chunks /home/daytona/workspace/node-types',
+			'SUDO=$([ "$(id -u)" = 0 ] || echo sudo) && $SUDO mkdir -p /home/user/workspace && $SUDO chown -R "$(id -u):$(id -g)" /home/user && cp -a /tmp/n8n-workspace-bake/. /home/user/workspace/',
 		);
+		expect(image.dockerfile).toContain(
+			'mkdir -p /home/user/workspace/src /home/user/workspace/chunks /home/user/workspace/node-types',
+		);
+		expect(image.dockerfile).not.toContain('/home/daytona/workspace');
 		expect(image.dockerfile).toContain(
 			'npm install --ignore-scripts --no-audit --no-fund --prefer-offline',
 		);
@@ -163,6 +181,14 @@ describe('SnapshotManager.ensureImage', () => {
 			'typescript/unstable/async',
 		);
 		expect(stagingDir).toContain('n8n-snapshot-context-1.123.0');
+		await expect(readFile(join(stagingDir, 'package.json'), 'utf8')).resolves.toContain(
+			'file:.n8n-packages/n8n-workflow-sdk-0.41.0.tgz',
+		);
+		const bakedManifest = JSON.parse(
+			await readFile(join(stagingDir, '.assistant-bundle-manifest.json'), 'utf8'),
+		) as { schemaVersion: number; workspaceFilesHash: string };
+		expect(bakedManifest.schemaVersion).toBe(1);
+		expect(bakedManifest.workspaceFilesHash).toMatch(/^[a-f0-9]{12}$/);
 		await expect(
 			readFile(join(stagingDir, 'knowledge-base/best-practices/scheduling.md'), 'utf-8'),
 		).resolves.toBeDefined();
@@ -174,15 +200,50 @@ describe('SnapshotManager.ensureImage', () => {
 		).resolves.toBeDefined();
 	});
 
-	it('uses a content-hash cache key when no n8n version is configured', async () => {
+	it('stages a reusable image context when no n8n version is configured', async () => {
 		const manager = new SnapshotManager(undefined, NOOP_LOGGER, undefined);
 
 		const image = await manager.ensureImage();
 		const stagingDir = image.contextList[0]?.sourcePath;
 
+		const other = new SnapshotManager(undefined, NOOP_LOGGER, undefined);
+		expect(stagingDir).toMatch(/n8n-snapshot-context-unversioned-[0-9a-f]{64}$/);
+		expect((await other.ensureImage()).contextList[0]?.sourcePath).toBe(stagingDir);
+	});
+
+	it('bakes local workspace package tarballs into release snapshots', async () => {
+		packSnapshotWorkspacePackages.mockResolvedValue([
+			{
+				filename: 'n8n-workflow-sdk-0.41.0.tgz',
+				packageName: '@n8n/workflow-sdk',
+				packagePath: '/repo/packages/@n8n/workflow-sdk',
+				tarball: Buffer.from([0, 1, 2, 255]),
+				version: '0.41.0',
+			},
+		]);
+		const manager = new SnapshotManager(undefined, NOOP_LOGGER, '1.123.1');
+
+		const image = await manager.ensureImage();
+		const stagingDir = image.contextList[0]?.sourcePath;
+
 		expect(stagingDir).toBeDefined();
-		expect(stagingDir).not.toContain('n8n-snapshot-context-temp-');
-		expect(stagingDir).toMatch(/n8n-snapshot-context-[0-9a-f]+$/);
+		await expect(readFile(join(stagingDir, 'package.json'), 'utf8')).resolves.toContain(
+			'file:.n8n-packages/n8n-workflow-sdk-0.41.0.tgz',
+		);
+		await expect(
+			readFile(join(stagingDir, '.n8n-packages/n8n-workflow-sdk-0.41.0.tgz')),
+		).resolves.toEqual(Buffer.from([0, 1, 2, 255]));
+		const manifest = await readFile(join(stagingDir, '.n8n-packages/manifest.json'), 'utf8');
+		expect(JSON.parse(manifest)).toEqual({
+			schemaVersion: 1,
+			packages: [
+				{
+					packageName: '@n8n/workflow-sdk',
+					filename: 'n8n-workflow-sdk-0.41.0.tgz',
+					sha256: '3d1f57c984978ef98a18378c8166c1cb8ede02c03eeb6aee7e2f121dfeee3e56',
+				},
+			],
+		});
 	});
 
 	it('keeps the snapshot name stable when the base image changes', async () => {

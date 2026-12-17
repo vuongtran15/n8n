@@ -1,7 +1,7 @@
 import { BaseRepository, TransactionRunner, chunkIds, type OperationContext } from '@n8n/db';
 import { Service } from '@n8n/di';
 import { DataSource, In, type EntityManager } from '@n8n/typeorm';
-import { UserError } from 'n8n-workflow';
+import { UserError } from '@n8n/errors';
 
 import type { PolicyAttachment } from '../../policy-rule.types';
 import { TypeAvailabilityPolicyAttachment } from '../entities/type-availability-policy-attachment.entity';
@@ -14,10 +14,18 @@ type AttachmentSlot = {
 	isFloor: boolean;
 };
 
-@Service()
-export class TypeAvailabilityPolicyAttachmentRepository extends BaseRepository<TypeAvailabilityPolicyAttachment> {
+class TypeAvailabilityPolicyAttachmentTable extends BaseRepository<TypeAvailabilityPolicyAttachment> {
 	constructor(dataSource: DataSource, transactionRunner: TransactionRunner) {
 		super(TypeAvailabilityPolicyAttachment, dataSource.manager, transactionRunner);
+	}
+}
+
+@Service()
+export class TypeAvailabilityPolicyAttachmentRepository {
+	private readonly table: TypeAvailabilityPolicyAttachmentTable;
+
+	constructor(dataSource: DataSource, transactionRunner: TransactionRunner) {
+		this.table = new TypeAvailabilityPolicyAttachmentTable(dataSource, transactionRunner);
 	}
 
 	/**
@@ -40,7 +48,7 @@ export class TypeAvailabilityPolicyAttachmentRepository extends BaseRepository<T
 		scopeIds: string[],
 		ctx: OperationContext,
 	): Promise<Map<string, PolicyAttachment[]>> {
-		const manager = this.managerFor(ctx);
+		const manager = this.table.managerFor(ctx);
 
 		const attachments: TypeAvailabilityPolicyAttachment[] = [];
 		for (const ids of chunkIds(scopeIds)) {
@@ -84,7 +92,7 @@ export class TypeAvailabilityPolicyAttachmentRepository extends BaseRepository<T
 		attachments: readonly AttachmentSlot[],
 		ctx: OperationContext,
 	): Promise<void> {
-		await this.runInTransaction(ctx, async (tx) => {
+		await this.table.runInTransaction(ctx, async (tx) => {
 			await this.assertAttachableToScope(scopeId, attachments, tx);
 
 			await tx.delete(TypeAvailabilityPolicyAttachment, { scopeId });
@@ -154,7 +162,7 @@ export class TypeAvailabilityPolicyAttachmentRepository extends BaseRepository<T
 
 	/** Every scope a policy is attached to — the reverse lookup a policy edit fans out over. */
 	async listScopeIdsAttachedToPolicy(policyId: string, ctx: OperationContext): Promise<string[]> {
-		const attachments = await this.managerFor(ctx).findBy(TypeAvailabilityPolicyAttachment, {
+		const attachments = await this.table.managerFor(ctx).findBy(TypeAvailabilityPolicyAttachment, {
 			policyId,
 		});
 
