@@ -4,9 +4,9 @@ import {
 	type IDataObject,
 	type IExecuteFunctions,
 	type INodeExecutionData,
+	type INodeProperties,
 	type INodeType,
 	type INodeTypeDescription,
-	type NodePropertyAction,
 } from 'n8n-workflow';
 
 function trimOrEmpty(value: unknown): string {
@@ -87,21 +87,21 @@ export class RmInit implements INodeType {
 			{
 				displayName: 'Random Session ID',
 				name: 'randomSessionId',
-				type: 'button',
+				// Kito preview button — not in upstream NodePropertyTypes after master merge.
+				type: 'button' as INodeProperties['type'],
 				default: '',
 				description: 'Tạo Session ID mới dạng GUID',
 				typeOptions: {
 					buttonConfig: {
 						label: 'Random Session ID',
 						hasInputField: false,
-						// Master only types askAiCodeGeneration; FE handler lives on kito fork.
 						action: {
 							type: 'generateUuid',
 							target: 'sessionId',
-						} as unknown as NodePropertyAction,
+						},
 					},
 				},
-			},
+			} as INodeProperties,
 			{
 				displayName: 'Request Timeout (Seconds)',
 				name: 'requestTimeoutSeconds',

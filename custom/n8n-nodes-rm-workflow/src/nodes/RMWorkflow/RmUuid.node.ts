@@ -4,9 +4,9 @@ import {
 	type IDataObject,
 	type IExecuteFunctions,
 	type INodeExecutionData,
+	type INodeProperties,
 	type INodeType,
 	type INodeTypeDescription,
-	type NodePropertyAction,
 } from 'n8n-workflow';
 
 function formatUuid(raw: string, format: string): string {
@@ -140,21 +140,21 @@ export class RmUuid implements INodeType {
 			{
 				displayName: 'Tạo mã mẫu',
 				name: 'randomPreview',
-				type: 'button',
+				// Kito preview button — not in upstream NodePropertyTypes after master merge.
+				type: 'button' as INodeProperties['type'],
 				default: '',
 				description: 'Điền một mã ngẫu nhiên vào ô xem trước (không ảnh hưởng Execute)',
 				typeOptions: {
 					buttonConfig: {
 						label: 'Tạo mã mẫu',
 						hasInputField: false,
-						// Master only types askAiCodeGeneration; FE handler lives on kito fork.
 						action: {
 							type: 'generateUuid',
 							target: 'previewUuid',
-						} as unknown as NodePropertyAction,
+						},
 					},
 				},
-			},
+			} as INodeProperties,
 		],
 	};
 

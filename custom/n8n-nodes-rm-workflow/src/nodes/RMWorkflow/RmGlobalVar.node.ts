@@ -4,9 +4,9 @@ import {
 	type IDataObject,
 	type IExecuteFunctions,
 	type INodeExecutionData,
+	type INodeProperties,
 	type INodeType,
 	type INodeTypeDescription,
-	type NodePropertyAction,
 } from 'n8n-workflow';
 
 type ValueType = 'number' | 'text' | 'object' | 'autoIncrement';
@@ -272,7 +272,8 @@ export class RmGlobalVar implements INodeType {
 			{
 				displayName: 'Reset Value (form)',
 				name: 'resetValueButton',
-				type: 'button',
+				// Kito preview button — not in upstream NodePropertyTypes after master merge.
+				type: 'button' as INodeProperties['type'],
 				default: '',
 				description: 'Điền Default / Reset Value vào ô Value (tiện khi Set lại)',
 				displayOptions: {
@@ -285,15 +286,14 @@ export class RmGlobalVar implements INodeType {
 					buttonConfig: {
 						label: 'Reset Value',
 						hasInputField: false,
-						// Master only types askAiCodeGeneration; FE handler lives on kito fork.
 						action: {
 							type: 'setParameterValue',
 							target: 'value',
 							source: 'resetValue',
-						} as unknown as NodePropertyAction,
+						},
 					},
 				},
-			},
+			} as INodeProperties,
 			{
 				displayName: 'Tên field ghi ra',
 				name: 'outputField',
