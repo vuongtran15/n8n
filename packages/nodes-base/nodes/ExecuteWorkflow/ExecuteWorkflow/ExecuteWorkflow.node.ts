@@ -206,17 +206,28 @@ workflowInputs: {
 					"Note on using an expression here: if this node is set to run once with all items, they will all be sent to the <em>same</em> workflow. That workflow's ID will be calculated by evaluating the expression for the <strong>first input item</strong>.",
 			},
 			{
-				displayName: 'Workflow',
+				displayName: 'Workflow ID',
 				name: 'workflowId',
 				type: 'workflowSelector',
+				// Kito: ID-only — hide "From list" so users must know the workflow ID
+				// (list would expose every callable workflow they can see).
+				modes: [
+					{
+						displayName: 'By ID',
+						name: 'id',
+						type: 'string',
+						placeholder: 'e.g. 1234',
+					},
+				],
 				displayOptions: {
 					show: {
 						source: ['database'],
 						'@version': [{ _cnd: { gte: 1.1 } }],
 					},
 				},
-				default: '',
+				default: { __rl: true, mode: 'id', value: '' },
 				required: true,
+				hint: 'Paste the workflow ID (from the workflow URL). Knowing the ID alone is not enough unless the sub-workflow allows this caller.',
 			},
 			// ----------------------------------
 			//         source:parameter

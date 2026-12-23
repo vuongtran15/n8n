@@ -1,5 +1,5 @@
 import type { Ref } from 'vue';
-import { computed } from 'vue';
+import { computed, toValue, type MaybeRefOrGetter } from 'vue';
 import { useI18n } from '@n8n/i18n';
 import type {
 	INodeParameterResourceLocator,
@@ -11,14 +11,18 @@ import type {
  * Mode handling (list/id) for a resource-locator–style input. Shared by the
  * workflow and agent selectors; the caller injects the name resolver used to
  * cache the display name when switching modes.
+ *
+ * Pass `modesOverride` (e.g. node `parameter.modes`) to restrict modes —
+ * Execute Workflow can expose ID-only so users cannot browse the workflow list.
  */
 export function useResourceLocatorModes(
 	modelValue: Ref<INodeParameterResourceLocator>,
 	getName: (id: string) => string,
+	modesOverride?: MaybeRefOrGetter<INodePropertyMode[] | undefined>,
 ) {
 	const i18n = useI18n();
 
-	const supportedModes = computed<INodePropertyMode[]>(() => [
+	const defaultModes = computed<INodePropertyMode[]>(() => [
 		{
 			name: 'list',
 			type: 'list',
@@ -31,8 +35,27 @@ export function useResourceLocatorModes(
 		},
 	]);
 
-	const selectedMode = computed(() => modelValue.value?.mode || 'list');
+	const supportedModes = computed<INodePropertyMode[]>(() => {
+		const override = toValue(modesOverride);
+		return override?.length ? override : defaultModes.value;
+	});
+
+	const fallbackMode = computed(
+		() =>
+			(supportedModes.value.find((mode) => mode.name === 'list')?.name ??
+				supportedModes.value[0]?.name ??
+				'id') as ResourceLocatorModes,
+	);
+
+	const selectedMode = computed(() => {
+		const mode = (modelValue.value?.mode || fallbackMode.value) as ResourceLocatorModes;
+		if (!supportedModes.value.some((supported) => supported.name === mode)) {
+			return fallbackMode.value;
+		}
+		return mode;
+	});
 	const isListMode = computed(() => selectedMode.value === 'list');
+	const hasMultipleModes = computed(() => supportedModes.value.length > 1);
 
 	function getUpdatedModePayload(value: ResourceLocatorModes): INodeParameterResourceLocator {
 		// Switching list → id keeps the raw value without re-caching the name
@@ -60,6 +83,7 @@ export function useResourceLocatorModes(
 		supportedModes,
 		selectedMode,
 		isListMode,
+		hasMultipleModes,
 		getUpdatedModePayload,
 		getModeLabel,
 	};

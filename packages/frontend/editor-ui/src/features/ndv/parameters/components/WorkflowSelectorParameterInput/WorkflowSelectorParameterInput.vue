@@ -99,11 +99,18 @@ const {
 	workflowsResources,
 } = useWorkflowResourcesLocator(router);
 
-const { isListMode, getUpdatedModePayload, selectedMode, supportedModes, getModeLabel } =
-	useResourceLocatorModes(
-		computed(() => props.modelValue),
-		getWorkflowName,
-	);
+const {
+	isListMode,
+	getUpdatedModePayload,
+	selectedMode,
+	supportedModes,
+	getModeLabel,
+	hasMultipleModes,
+} = useResourceLocatorModes(
+	computed(() => props.modelValue),
+	getWorkflowName,
+	computed(() => props.parameter.modes),
+);
 
 const { hideDropdown, isDropdownVisible, showDropdown, toggleDropdown, openFromKeyboard } =
 	useResourceLocatorDropdown(isListMode, dropdown, dropdownTriggerRef);
@@ -368,10 +375,10 @@ const onAddResourceClicked = async () => {
 			<div
 				:class="{
 					[$style.resourceLocator]: true,
-					[$style.multipleModes]: true,
+					[$style.multipleModes]: hasMultipleModes,
 				}"
 			>
-				<div :class="$style.modeSelector">
+				<div v-if="hasMultipleModes" :class="$style.modeSelector">
 					<N8nSelect
 						:model-value="selectedMode"
 						:size="inputSize"

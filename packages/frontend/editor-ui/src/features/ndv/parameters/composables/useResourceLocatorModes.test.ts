@@ -58,4 +58,19 @@ describe('useResourceLocatorModes', () => {
 			'resourceLocator.mode.list',
 		);
 	});
+
+	it('restricts modes when modesOverride is set and coerces unsupported stored mode', () => {
+		const modelValue = ref(rlc({ mode: 'list', value: 'wf-1' }));
+		const idOnly = [{ name: 'id', type: 'string' as const, displayName: 'By ID' }];
+		const { supportedModes, selectedMode, isListMode, hasMultipleModes } = useResourceLocatorModes(
+			modelValue,
+			vi.fn(),
+			() => idOnly,
+		);
+
+		expect(supportedModes.value).toEqual(idOnly);
+		expect(selectedMode.value).toBe('id');
+		expect(isListMode.value).toBe(false);
+		expect(hasMultipleModes.value).toBe(false);
+	});
 });
